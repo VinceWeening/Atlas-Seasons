@@ -1,0 +1,41 @@
+import {settings} from './settings.js';
+import {providers,minutes,dateOf} from './providers.js';
+
+export function collector(storage,read=settings,sources=providers){
+  let active=false,configError=false;
+  function config(){
+    try{const c=read();configError=false;return c;}
+    catch{configError=true;return {};}
+  }
+  function status(){
+    const c=config();
+    return {active,configError,sources:Object.fromEntries(Object.keys(sources).map(name=>{
+      const {fingerprint,...state}=storage.info(name);
+      return [name,{enabled:c[name]?.enabled===true,intervalMinutes:minutes[name],...state}];
+    }))};
+  }
+  async function sync(force=false){
+    if(active)return;
+    active=true;
+    try{
+      const c=config();
+      for(const [name,load] of Object.entries(sources)){
+        const last=storage.info(name);
+        if(c[name]?.enabled!==true||(!force && Date.parse(last.next)>Date.now()))continue;
+        const attempt=new Date().toISOString();
+        try{
+          const data=await load(c,dateOf(Date.now()),last);
+          storage.ingest(name,data,{attempt,success:new Date().toISOString(),
+            next:new Date(Date.now()+minutes[name]*60000).toISOString(),failures:0});
+        }catch(e){
+          const error=/^(HTTP \d{3}|config|file|xml|consent|calendar|pagination|format|unavailable)$/.test(e.message)?e.message:
+            e instanceof SyntaxError?'JSON':'network_or_storage';
+          const failures=(last.failures||0)+1;
+          const wait=Math.min(360,Math.max(error==='HTTP 429'?60:5,5*2**Math.min(failures-1,7)));
+          storage.mark(name,{...last,attempt,error,failures,next:new Date(Date.now()+wait*60000).toISOString()});
+        }
+      }
+    }finally{active=false;}
+  }
+  return {status,sync};
+}

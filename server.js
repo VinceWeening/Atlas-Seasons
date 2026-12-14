@@ -1,10 +1,11 @@
+import {collector} from './collect/sync.js';
 import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {open,config,check,local} from './store.js';
+import {open,config,check,local,day} from './store.js';
 
-export function api(store,key) {
+export function api(store,key,sync=collector(store.storage)) {
   const expected=Buffer.from('Bearer '+key);
   return http.createServer(async(req,res)=>{
     res.setHeader('content-type','application/json; charset=utf-8');
@@ -17,13 +18,18 @@ export function api(store,key) {
       const actual=Buffer.from(req.headers.authorization??'');
       check(actual.length===expected.length && timingSafeEqual(actual,expected),'Token vereist',401);
       const d=url.searchParams.get('date')??local()[0];
+      if(req.method==='POST' && path==='/v1/sync'){
+        if(!sync.status().active)sync.sync(true).catch(()=>console.error('Syncfout'));
+        return send(sync.status(),202);
+      }
       if(req.method==='GET') {
+        if(path==='/v1/sources')return send(sync.status());
         if(path==='/v1/day') return send(store.today(d));
         if(path==='/v1/week') return send({live:store.plan(d),original:store.original(d)});
         if(path==='/v1/history') return send(store.history(d));
         if(path==='/v1/wrapped') return send(store.wrapped(url.searchParams.get('year')??local()[0].slice(0,4)));
       }
-      if(req.method==='POST' && ['/v1/context','/v1/checkin'].includes(path)) {
+      if(req.method==='POST' && ['/v1/context','/v1/checkin','/v1/metrics'].includes(path)) {
         check(req.headers['content-type']?.split(';')[0]==='application/json','Verwacht application/json',415);
         let body='';
         req.setEncoding('utf8');
@@ -32,6 +38,12 @@ export function api(store,key) {
         try { b=JSON.parse(body); } catch {check(false,'Ongeldige JSON');}
         check(b && typeof b==='object' && !Array.isArray(b),'Verwacht JSON-object');
         const {date=local()[0],...fields}=b;
+        if(path==='/v1/metrics'){
+          day(date);
+          check(Object.keys(fields).length>0,'Geen gegevens');
+          try{return send(store.storage.phone(date,fields));}
+          catch(e){if(e.message==='format')check(false,'Verwacht numerieke dagwaarden');throw e;}
+        }
         if(path==='/v1/context') return send(store.update(date,fields));
         return send(store.record({date,...fields}));
       }
@@ -57,10 +69,13 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href) {
     return rules;
   }
   const store=open(dir+'/seasons.sqlite',settings);
-  const server=api(store,key);
+  const sync=collector(store.storage);
+  const server=api(store,key,sync);
+  const collect=()=>sync.sync().catch(()=>console.error('Syncfout'));
+  collect();
   store.tick();
-  const task=setInterval(()=>{try{store.tick();}catch(e){console.error(e.message);}},60000);
-  server.listen(Number(process.env.PORT||8791),process.env.HOST||'127.0.0.1',()=>console.log('Atlas Seasons v0.2 klaar'));
+  const task=setInterval(()=>{try{collect();store.tick();}catch(e){console.error(e.message);}},60000);
+  server.listen(Number(process.env.PORT||8791),process.env.HOST||'127.0.0.1',()=>console.log('Atlas Seasons v0.3 klaar'));
   for(const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>{
     clearInterval(task);
     server.close(()=>store.close());

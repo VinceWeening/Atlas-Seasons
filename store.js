@@ -1,3 +1,4 @@
+import {tables} from './collect/storage.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 
@@ -46,20 +47,22 @@ export function open(file,settings) {
     CREATE VIEW IF NOT EXISTS latest AS SELECT * FROM log WHERE seq IN
       (SELECT max(seq) FROM log GROUP BY day,routine);`);
   const all=(sql,...params)=>db.prepare(sql).all(...params);
-  function context(d) {
+  const storage=tables(db);
+  const context=d=>({...storage.context(d),...manual(d)});
+  function manual(d) {
     return JSON.parse(db.prepare('SELECT data FROM context WHERE day=?').get(d)?.data??'{}');
   }
   function update(d,b) {
     day(d);
     const limits={busyMinutes:1440,sleepMinutes:1440,bodyBattery:100,energy:100};
-    const next=context(d);
+    const next=manual(d);
     check(Object.keys(b).length,'Lege context');
     for (const [k,v] of Object.entries(b)) {
       check(Object.hasOwn(limits,k) && (v===null || number(v,limits[k])),'Ongeldig veld: '+k);
       if(v===null) delete next[k]; else next[k]=v;
     }
     db.prepare('INSERT OR REPLACE INTO context VALUES(?,?)').run(d,JSON.stringify(next));
-    return next;
+    return context(d);
   }
   function plan(d) {
     const week=monday(day(d));
@@ -114,7 +117,7 @@ export function open(file,settings) {
       (!lighter || (r.effort??2)<=1));
     if(c.personalize!==false) candidates.sort((a,b)=>score(b)-score(a));
     const suggestions=candidates.slice(0,lighter?1:3).map(r=>r.id);
-    return {version:'0.2.0',day:d,context:info,lighter,reasons,week:p,current,suggestions,
+    return {version:'0.3.0',metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
       accepted:current.filter(x=>x.action==='accept').map(x=>x.routine),
       insights,personalize:c.personalize!==false};
   }
@@ -154,14 +157,15 @@ export function open(file,settings) {
       if(run>longest) {longest=run; end=date;}
       previous=date;
     }
-    const recorded=all('SELECT day,data FROM context WHERE day BETWEEN ? AND ?',year+'-01-01',year+'-12-31')
-      .map(row=>JSON.parse(row.data));
-    const averages=Object.fromEntries(['sleepMinutes','bodyBattery','energy','busyMinutes'].map(k=>{
+    const collected=storage.annual(year,local()[0]);
+    const recorded=all('SELECT day FROM (SELECT day FROM context UNION SELECT day FROM collected) WHERE day BETWEEN ? AND ? AND day<=?',year+'-01-01',year+'-12-31',local()[0])
+      .map(row=>context(row.day));
+    const averages=Object.fromEntries(['sleepMinutes','bodyBattery','energy','busyMinutes','steps'].map(k=>{
       const values=recorded.map(r=>r[k]).filter(Number.isInteger);
       return [k,{days:values.length,mean:values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null}];
     }));
     const bestMonth=Object.entries(totals('month')).sort((a,b)=>b[1].xp-a[1].xp)[0];
-    return {year,longestActiveRun:{days:longest,end},averages,
+    return {year,collected,steps:recorded.filter(r=>r.steps!=null).reduce((n,r)=>n+r.steps,0),longestActiveRun:{days:longest,end},averages,
       bestMonth:bestMonth?{month:bestMonth[0],...bestMonth[1]}:null,
       deferred:rows.filter(r=>r.action==='defer').length,xp,level:1+Math.floor(xp/500),lifetimeXP,lifetimeLevel:1+Math.floor(lifetimeXP/500),
       completed:done.length,activeDays:new Set(done.map(r=>r.day)).size,
@@ -180,7 +184,7 @@ export function open(file,settings) {
         db.prepare('INSERT OR IGNORE INTO plans VALUES(?,?)').run(w,JSON.stringify({created:now.toISOString(),...plan(w)}));
     }
   }
-  return {plan,record,update,today,wrapped,tick,
+  return {storage,plan,record,update,today,wrapped,tick,
     original:d=>JSON.parse(db.prepare('SELECT data FROM plans WHERE week=?').get(monday(day(d)))?.data??'null'),
     history:d=>all('SELECT * FROM log WHERE day=? ORDER BY seq',day(d)),close:()=>db.close()};
 }

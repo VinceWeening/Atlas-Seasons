@@ -7,3 +7,9 @@ node_modules/
 token
 *.bak
 *.db*
+sources.json
+oauth-*.json
+export.xml
+export.zip
+daily.json
+*.pem

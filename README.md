@@ -2,6 +2,18 @@
 
 Routinechecker en jaaroverzicht voor één gebruiker. Alleen backend, Node.js 24 en SQLite.
 
+## Upgrade naar 0.3 vanaf een draaiende 0.2
+
+[Gegevensbronnen instellen en controleren](SOURCES.md)
+
+Gebruik de ZimaOS-hostterminal. De update controleert de bestanden en tests, stopt de app kort en bewaart de oude map als back-up. Data en routines.json gaan mee. Andere handmatige broncodewijzigingen blijven in de back-up. Behoud voldoende vrije ruimte voor een kopie van data. Gebruik een vaste commit in plaats van main als je een specifieke versie wilt.
+
+```sh
+f=$(mktemp /tmp/atlas.XXXXXX) &&
+curl -fsSL https://raw.githubusercontent.com/VinceWeening/Atlas-Seasons/main/update.sh -o "$f" &&
+sudo sh "$f"
+```
+
 ## Starten op ZimaOS
 
 De oude import kon de lange Node-opdracht afbreken. Gebruik de hostterminal om de bestaande installatie te herstellen. Dit script start een zelfstandige Docker-container. De ZimaOS-tegel kan nog naar de oude Compose-installatie verwijzen. Start of herinstalleer de oude tegel niet. Gebruik Docker voor beheer van de nieuwe container.
@@ -12,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/VinceWeening/Atlas-Seasons/main/sta
 sudo sh "$f"
 ```
 
-De installer controleert de bronbestanden van release aca806c, draait tests op een lege installatie en laat een bestaande appmap intact. Een defecte container met de oude inlineopdracht wordt gestopt en hernoemd. Bij falen wordt de oude naam hersteld en blijft de defecte container gestopt. Een gezonde container blijft ongemoeid. Poort 8791 blijft alleen op localhost. Het script verwacht UID/GID 1000 en /DATA/AppData/atlas-seasons. Een push naar GitHub verandert geen draaiende installatie.
+De installer controleert de bronbestanden van de release, draait tests op een lege installatie en laat een bestaande appmap intact. Een defecte container met de oude inlineopdracht wordt gestopt en hernoemd. Bij falen wordt de oude naam hersteld en blijft de defecte container gestopt. Een gezonde container blijft ongemoeid. Poort 8791 blijft alleen op localhost. Het script verwacht UID/GID 1000 en /DATA/AppData/atlas-seasons. Een push naar GitHub verandert geen draaiende installatie.
 
 Voor een nieuwe installatie via de App Store in plaats van de zelfstandige Docker-container voer je eerst `sudo sh "$f" --prepare` uit en importeer je daarna docker-compose.yml. Alleen het YAML-bestand is onvoldoende.
 
@@ -27,7 +39,7 @@ node server.js
 
 Voer in een tweede terminal `node client.js day` uit. Open de repository in VS Code en pas routines.json aan. Controleer met `node client.js week`.
 
-## Versie 0.2
+## Versie 0.3
 Day geeft reasons, accepted en insights terug. Na vier afgeronde keuzes per routine in de vorige 56 dagen wordt de volgorde aangepast. De score weegt recente keuzes en dezelfde weekdag zwaarder. Een uitstel telt mee als niet voltooid. Dit is geen kansberekening. Zet desgewenst "personalize": false bovenin routines.json. Wrapped toont de beste maand op XP, gemiddelden en de langste reeks actieve dagen.
 
 ## Controleren
