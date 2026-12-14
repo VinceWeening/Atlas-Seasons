@@ -1,0 +1,9 @@
+data/
+.env
+.env.*
+*.sqlite*
+node_modules/
+*.log
+token
+*.bak
+*.db*
