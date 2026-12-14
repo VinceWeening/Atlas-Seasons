@@ -4,17 +4,17 @@ Routinechecker en jaaroverzicht voor één gebruiker. Alleen backend, Node.js 24
 
 ## Starten op ZimaOS
 
-Kies één van de volgende routes.
-
-- Als app met tegel kun je docker-compose.yml importeren in de App Store. Open de containerterminal en controleer met `cd /seasons/app && node client.js day`.
-- Via de hostterminal kun je het meegeleverde script gebruiken. Het controleert of atlas-seasons al bestaat, start zo nodig de container en test dagadvies en Wrapped. Deze route garandeert geen dashboardtegel.
+De oude import kon de lange Node-opdracht afbreken. Gebruik de hostterminal om de bestaande installatie te herstellen. Dit script start een zelfstandige Docker-container. De ZimaOS-tegel kan nog naar de oude Compose-installatie verwijzen. Start of herinstalleer de oude tegel niet. Gebruik Docker voor beheer van de nieuwe container.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/VinceWeening/Atlas-Seasons/main/start.sh -o start.sh
-sudo sh start.sh
+f=$(mktemp /tmp/atlas.XXXXXX) &&
+curl -fsSL https://raw.githubusercontent.com/VinceWeening/Atlas-Seasons/main/start.sh -o "$f" &&
+sudo sh "$f"
 ```
 
-De Compose-installatie kopieert een ingebouwde momentopname van de broncode bij de eerste start. Een Git-push verandert geen draaiende installatie. Voor wijzigingen in de live code open je /DATA/AppData/atlas-seasons/app via Remote SSH. Plaats geen database, token of persoonlijke gegevens in Git.
+De installer controleert de bronbestanden van release aca806c, draait tests op een lege installatie en laat een bestaande appmap intact. Een defecte container met de oude inlineopdracht wordt gestopt en hernoemd. Bij falen wordt de oude naam hersteld en blijft de defecte container gestopt. Een gezonde container blijft ongemoeid. Poort 8791 blijft alleen op localhost. Het script verwacht UID/GID 1000 en /DATA/AppData/atlas-seasons. Een push naar GitHub verandert geen draaiende installatie.
+
+Voor een nieuwe installatie via de App Store in plaats van de zelfstandige Docker-container voer je eerst `sudo sh "$f" --prepare` uit en importeer je daarna docker-compose.yml. Alleen het YAML-bestand is onvoldoende.
 
 ## Lokaal ontwikkelen
 
@@ -28,23 +28,9 @@ node server.js
 Voer in een tweede terminal `node client.js day` uit. Open de repository in VS Code en pas routines.json aan. Controleer met `node client.js week`.
 
 ## Versie 0.2
-Gebruik voor een nieuwe installatie docker-compose.yml of start.sh. De eerdere v0.1-instructies hieronder beschrijven dezelfde configuratie. Eén installatie per server. Een bestaande v0.1 wordt door het script gestart en gecontroleerd, niet overschreven. Voor een handmatige upgrade stop je de app, maak je een kopie van app, vervang je store.js en test.js in app vanuit de ZIP en start je opnieuw. Bewaar data en routines.json.
 Day geeft reasons, accepted en insights terug. Na vier afgeronde keuzes per routine in de vorige 56 dagen wordt de volgorde aangepast. De score weegt recente keuzes en dezelfde weekdag zwaarder. Een uitstel telt mee als niet voltooid. Dit is geen kansberekening. Zet desgewenst "personalize": false bovenin routines.json. Wrapped toont de beste maand op XP, gemiddelden en de langste reeks actieve dagen.
-# Atlas Seasons · backend 0.2
 
-Alleen JSON. Geen frontend, geen cloudaccount, geen externe API-kosten. Eén gebruiker. De app verzamelt nog niets uit Garmin, Google of Hevy. De tijdzone is Europe/Amsterdam.
-
-## ZimaOS
-
-1. Importeer docker-compose.yml via App Store → Eigen app installeren → Compose importeren. De YAML bevat de broncode gecomprimeerd en haalt alleen het officiële Node 24 Alpine-image op. Het ZIP-bestand is dezelfde leesbare broncode en hoeft niet op de server te worden uitgepakt.
-2. Controleer vóór installatie de map /DATA/AppData/atlas-seasons, poort 8791 en de gebruiker. De standaard UID en GID voor nieuwe bestanden zijn 1000. Gebruik desgewenst de numerieke waarden van je eigen serveraccount (id -u en id -g). Gebruik geen root. De container maakt bij de eerste start de submap app aan. Geef een lege, aparte map op. Bestaande bestanden in app worden overgeslagen, ook bij herimport.
-3. Behoud de binding 127.0.0.1:8791. De tegel is een achtergrondservice. Open de terminal van de container en voer uit:
-
-    cd /seasons/app
-    node client.js day
-    node client.js week
-
-   Via een SSH-terminal op ZimaOS werkt ook:
+## Controleren
 
     sudo docker exec -w /seasons/app atlas-seasons node client.js day
     curl http://127.0.0.1:8791/health
@@ -53,9 +39,9 @@ Alleen JSON. Geen frontend, geen cloudaccount, geen externe API-kosten. Eén geb
 
 ## Aanpassen via VS Code
 
-Open via Remote - SSH de map /DATA/AppData/atlas-seasons/app met het gekozen account. Bewerk routines.json. Een correcte wijziging werkt op de volgende aanvraag, bij een parsefout blijft tijdens dezelfde sessie de vorige versie actief. Herstel een fout vóór herstart. Elke routine heeft een vaste id, label, skill, targets voor druk/normaal/rustig en xp per voltooiing. effort is de inspanning van 0 tot 3. Op lichte dagen wordt hooguit één taak met effort 0 of 1 voorgesteld. Verander bestaande ids niet. Een dag kan per routine één keer XP opleveren. De database bewaart de oorspronkelijke skill en XP. Wijzigingen in JS vereisen een herstart van de app. Werk eigen wijzigingen bij in de map, importeren van dezelfde YAML herstelt alleen ontbrekende bestanden.
+Open via Remote - SSH de map /DATA/AppData/atlas-seasons/app met het gekozen account. Bewerk routines.json. Een correcte wijziging werkt op de volgende aanvraag, bij een parsefout blijft tijdens dezelfde sessie de vorige versie actief. Herstel een fout vóór herstart. Elke routine heeft een vaste id, label, skill, targets voor druk/normaal/rustig en xp per voltooiing. effort is de inspanning van 0 tot 3. Op lichte dagen wordt hooguit één taak met effort 0 of 1 voorgesteld. Verander bestaande ids niet. Een dag kan per routine één keer XP opleveren. De database bewaart de oorspronkelijke skill en XP. Wijzigingen in JS vereisen een herstart van de app. Bewaar wijzigingen in de appmap.
 
-Geen SSH beschikbaar? Pak de ZIP lokaal uit en open de map met package.json in VS Code. Gebruik Node.js 24. Geen npm install nodig. Lokaal en server hebben elk hun eigen data.
+Geen SSH beschikbaar? Kloon de repository lokaal en open de map met package.json in VS Code. Gebruik Node.js 24. Geen npm install nodig. Lokaal en server hebben elk hun eigen data.
 
     npm test
     npm start
