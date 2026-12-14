@@ -1,0 +1,68 @@
+import http from 'node:http';
+import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {open,config,check,local} from './store.js';
+
+export function api(store,key) {
+  const expected=Buffer.from('Bearer '+key);
+  return http.createServer(async(req,res)=>{
+    res.setHeader('content-type','application/json; charset=utf-8');
+    res.setHeader('cache-control','no-store');
+    function send(data,status=200) {res.writeHead(status); res.end(JSON.stringify(data));}
+    try {
+      const url=new URL(req.url,'http://localhost');
+      const path=url.pathname;
+      if(req.method==='GET' && path==='/health') return send({ok:true,service:'atlas-seasons'});
+      const actual=Buffer.from(req.headers.authorization??'');
+      check(actual.length===expected.length && timingSafeEqual(actual,expected),'Token vereist',401);
+      const d=url.searchParams.get('date')??local()[0];
+      if(req.method==='GET') {
+        if(path==='/v1/day') return send(store.today(d));
+        if(path==='/v1/week') return send({live:store.plan(d),original:store.original(d)});
+        if(path==='/v1/history') return send(store.history(d));
+        if(path==='/v1/wrapped') return send(store.wrapped(url.searchParams.get('year')??local()[0].slice(0,4)));
+      }
+      if(req.method==='POST' && ['/v1/context','/v1/checkin'].includes(path)) {
+        check(req.headers['content-type']?.split(';')[0]==='application/json','Verwacht application/json',415);
+        let body='';
+        req.setEncoding('utf8');
+        for await(const part of req){ body+=part; check(body.length<=8192,'Te groot',413); }
+        let b;
+        try { b=JSON.parse(body); } catch {check(false,'Ongeldige JSON');}
+        check(b && typeof b==='object' && !Array.isArray(b),'Verwacht JSON-object');
+        const {date=local()[0],...fields}=b;
+        if(path==='/v1/context') return send(store.update(date,fields));
+        return send(store.record({date,...fields}));
+      }
+      send({error:'Onbekende route'},404);
+    } catch(e) {
+      if(!e.status) console.error(e.message);
+      send({error:e.status?e.message:'Interne fout'},e.status??500);
+    }
+  });
+}
+
+if(import.meta.url===pathToFileURL(process.argv[1]).href) {
+  process.umask(0o077);
+  const dir=process.env.DATA_DIR||'data';
+  mkdirSync(dir,{recursive:true});
+  const file=dir+'/token';
+  if(!existsSync(file)) writeFileSync(file,randomBytes(32).toString('hex'),{flag:'wx',mode:0o600});
+  const key=readFileSync(file,'utf8').trim();
+  check(key.length>=32,'Token te kort');
+  let rules=config('routines.json');
+  function settings(){
+    try {rules=config('routines.json');} catch(e){console.error('Laatste geldige regels blijven actief:',e.message);}
+    return rules;
+  }
+  const store=open(dir+'/seasons.sqlite',settings);
+  const server=api(store,key);
+  store.tick();
+  const task=setInterval(()=>{try{store.tick();}catch(e){console.error(e.message);}},60000);
+  server.listen(Number(process.env.PORT||8791),process.env.HOST||'127.0.0.1',()=>console.log('Atlas Seasons v0.2 klaar'));
+  for(const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>{
+    clearInterval(task);
+    server.close(()=>store.close());
+  });
+}

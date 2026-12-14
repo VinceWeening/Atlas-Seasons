@@ -1,0 +1,11 @@
+{
+  "busyWeekHours": 35,
+  "quietWeekHours": 15,
+  "lowEnergy": 35,
+  "shortSleepMinutes": 360,
+  "routines": [
+    {"id":"gym", "label":"Krachttraining", "effort":3, "skill":"Strength", "targets":[2,3,4], "xp":100},
+    {"id":"build", "label":"30 minuten aan een project", "effort":2, "skill":"Engineering", "targets":[1,2,4], "xp":60},
+    {"id":"learn", "label":"10 kennisvragen", "effort":1, "skill":"Knowledge", "targets":[2,4,6], "xp":25}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "version":"0.2.0",
+  "configurations":[
+    {"name":"Atlas lokaal (lege testdata)","type":"node","request":"launch","program":"${workspaceFolder}/server.js","cwd":"${workspaceFolder}","env":{"PORT":"8792","DATA_DIR":"data/local-test"},"console":"integratedTerminal"},
+    {"name":"Tests","type":"node","request":"launch","runtimeArgs":["--test"],"console":"integratedTerminal"}
+  ]
+}
