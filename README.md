@@ -1,8 +1,47 @@
-# Atlas Seasons
+# Atlas Seasons · 0.4
 
-Routinechecker en jaaroverzicht voor één gebruiker. Alleen backend, Node.js 24 en SQLite.
+Persoonlijk dagdashboard voor één gebruiker met routines, seizoensstatistieken en optionele datakoppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
-## Upgrade naar 0.3 vanaf een draaiende 0.2
+## Lokaal bekijken
+
+Download en pak de broncode uit. Op Windows met Node 24 dubbelklik je op **Atlas-lokaal.cmd**. Open zo nodig http://127.0.0.1:8792 en vul de eenmalige code uit de terminal in. Sluit het venster om de lokale server te stoppen. De gegevens in data/local staan los van de server. API-sleutels die je lokaal instelt, worden niet overgezet naar ZimaOS.
+
+Vanuit VS Code kan het ook op ieder platform met de standaard poort 8791.
+
+```sh
+node --test
+node pair.js
+node server.js
+```
+
+Open http://127.0.0.1:8791. Voor een volgende code voer je node pair.js in dezelfde map uit met dezelfde DATA_DIR. Iedere code werkt één keer, tien minuten lang. De sessie blijft maximaal twaalf uur in dit tabblad geldig, of tot afmelden of serverherstart. De reguliere CLI werkt nog met de afzonderlijke server-token.
+
+## Op ZimaOS na een bewuste upgrade
+
+De server blijft alleen op de lokale hostpoort bereikbaar. Maak op je laptop een SSH-tunnel met je eigen servernaam. Gebruik geen onbeveiligde publieke poort voor de instellingen.
+
+```sh
+ssh -L 127.0.0.1:8791:127.0.0.1:8791 gebruiker@server
+```
+
+In de SSH-sessie:
+
+```sh
+sudo docker exec atlas-seasons node pair.js
+```
+
+Houd de SSH-sessie open en open op je laptop http://127.0.0.1:8791. Controleer in Koppelingen of je bestaande diensten erin staan. Stel alleen daar je echte sleutels in als je ze op de thuisserver wilt bewaren. Een Git-push activeert geen automatische update.
+
+## In de app
+
+- Vandaag toont dagadvies op basis van regels, een inklapbare spelerskaart, stappen, slaap, energie, bezette tijd en weekdoelen. Check-in corrigeert gemeten waarden. Leegmaken herstelt de bronwaarde.
+- Bij Challenges kun je voltooien, accepteren, overslaan of uitstellen. Uitstellen registreert een keuze zonder een afspraak te verplaatsen.
+- Statistieken en Profiel gebruiken het kalenderjaar van de geselecteerde dag. Instellingen bewaren naam en kaartvoorkeur in de browser.
+- Koppelingen toont per dienst de laatste synchronisatie en fouten. Leeggelaten sleutels blijven bewaard. Na een adreswijziging is een nieuwe sleutel verplicht. Klik op Opslaan en daarna op Test huidige koppeling. Uitschakelen bewaart de configuratie.
+- Voor Google, Spotify en Strava gebruik je Verbinden. Verleen toestemming bij de dienst en plak uitsluitend in de app de volledige lokale terugkeer-URL. De bestaande configuratie blijft tot afronding actief. Voor Home Assistant eerst adres en token opslaan, dan Sensoren zoeken. De XML- en JSON-import blijven bestandsgestuurd.
+- Zie [SOURCES.md](SOURCES.md) voor de vereisten per bron. Sleutels en OAuth-gegevens blijven als bestanden in data staan, ook in lokale back-ups. Houd deze mappen privé.
+
+## Upgrade vanaf een draaiende 0.2 of 0.3
 
 [Gegevensbronnen instellen en controleren](SOURCES.md)
 

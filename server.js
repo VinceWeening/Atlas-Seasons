@@ -1,3 +1,4 @@
+import {dashboard} from './dashboard.js';
 import {collector} from './collect/sync.js';
 import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
@@ -6,6 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {open,config,check,local,day} from './store.js';
 
 export function api(store,key,sync=collector(store.storage)) {
+  const ui=dashboard(store,sync);
   const expected=Buffer.from('Bearer '+key);
   return http.createServer(async(req,res)=>{
     res.setHeader('content-type','application/json; charset=utf-8');
@@ -15,8 +17,9 @@ export function api(store,key,sync=collector(store.storage)) {
       const url=new URL(req.url,'http://localhost');
       const path=url.pathname;
       if(req.method==='GET' && path==='/health') return send({ok:true,service:'atlas-seasons'});
+      if(await ui.handle(req,res,path,url,send))return;
       const actual=Buffer.from(req.headers.authorization??'');
-      check(actual.length===expected.length && timingSafeEqual(actual,expected),'Token vereist',401);
+      check((actual.length===expected.length && timingSafeEqual(actual,expected)) || ui.valid(req.headers.authorization?.replace(/^Bearer /,'')),'Token vereist',401);
       const d=url.searchParams.get('date')??local()[0];
       if(req.method==='POST' && path==='/v1/sync'){
         if(!sync.status().active)sync.sync(true,url.searchParams.get('scope')==='diagnose'?['gmail','home','jellyfin']:null).catch(()=>console.error('Syncfout'));
@@ -75,7 +78,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href) {
   collect();
   store.tick();
   const task=setInterval(()=>{try{collect();store.tick();}catch(e){console.error(e.message);}},60000);
-  server.listen(Number(process.env.PORT||8791),process.env.HOST||'127.0.0.1',()=>console.log('Atlas Seasons v0.3.1 klaar'));
+  server.listen(Number(process.env.PORT||8791),process.env.HOST||'127.0.0.1',()=>console.log('Atlas Seasons v0.4.0 klaar'));
   for(const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>{
     clearInterval(task);
     server.close(()=>store.close());

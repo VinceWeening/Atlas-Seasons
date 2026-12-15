@@ -54,7 +54,7 @@ export function open(file,settings) {
   }
   function update(d,b) {
     day(d);
-    const limits={busyMinutes:1440,sleepMinutes:1440,bodyBattery:100,energy:100};
+    const limits={steps:1000000,busyMinutes:1440,sleepMinutes:1440,bodyBattery:100,energy:100};
     const next=manual(d);
     check(Object.keys(b).length,'Lege context');
     for (const [k,v] of Object.entries(b)) {
@@ -117,7 +117,7 @@ export function open(file,settings) {
       (!lighter || (r.effort??2)<=1));
     if(c.personalize!==false) candidates.sort((a,b)=>score(b)-score(a));
     const suggestions=candidates.slice(0,lighter?1:3).map(r=>r.id);
-    return {version:'0.3.1',metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
+    return {version:'0.4.0',metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
       accepted:current.filter(x=>x.action==='accept').map(x=>x.routine),
       insights,personalize:c.personalize!==false};
   }
@@ -184,7 +184,7 @@ export function open(file,settings) {
         db.prepare('INSERT OR IGNORE INTO plans VALUES(?,?)').run(w,JSON.stringify({created:now.toISOString(),...plan(w)}));
     }
   }
-  return {storage,plan,record,update,today,wrapped,tick,
+  return {manual,storage,plan,record,update,today,wrapped,tick,
     original:d=>JSON.parse(db.prepare('SELECT data FROM plans WHERE week=?').get(monday(day(d)))?.data??'null'),
     history:d=>all('SELECT * FROM log WHERE day=? ORDER BY seq',day(d)),close:()=>db.close()};
 }

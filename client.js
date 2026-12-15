@@ -3,7 +3,7 @@ const [route='day',...args]=process.argv.slice(2);
 const body=Object.fromEntries(args.map(pair=>{
   const [field,...rest]=pair.split('=');
   const raw=rest.join('=');
-  return [field,(route==='metrics'&&field!=='date')||/^(energy|bodyBattery|sleepMinutes|busyMinutes)$/.test(field)?JSON.parse(raw):raw];
+  return [field,(route==='metrics'&&field!=='date')||/^(steps|energy|bodyBattery|sleepMinutes|busyMinutes)$/.test(field)?JSON.parse(raw):raw];
 }));
 const post=['context','checkin','sync','metrics'].includes(route);
 const key=process.env.ATLAS_TOKEN||readFileSync((process.env.DATA_DIR||'data')+'/token','utf8').trim();

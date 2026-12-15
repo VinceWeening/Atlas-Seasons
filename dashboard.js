@@ -1,0 +1,123 @@
+import {readFileSync} from 'node:fs';
+import {createHash,randomBytes} from 'node:crypto';
+import {settings,read,save,authorize,defaults} from './collect/settings.js';
+import {sensorIds} from './collect/providers.js';
+import {check,local,day} from './store.js';
+
+const files=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/art.js','art.js']]);
+const types={html:'text/html',css:'text/css',js:'text/javascript'};
+const secret=new Set(['key','token','clientSecret']);
+const nonce=()=>randomBytes(32).toString('hex');
+function visible(){
+  const cfg=settings();
+  return Object.fromEntries(Object.keys(defaults).map(name=>[name,Object.fromEntries(
+    Object.keys(defaults[name]).map(k=>[k,secret.has(k)?Boolean(cfg[name][k]):cfg[name][k]]))]));
+}
+function edited(name,input){
+  check(Object.hasOwn(defaults,name)&&input&&typeof input==='object'&&!Array.isArray(input),'Onbekende koppeling');
+  const c=settings(),old=c[name],next={...old};
+  for(const [k,v] of Object.entries(input)){
+    check(Object.hasOwn(defaults[name],k),'Onbekend veld');
+    if(secret.has(k)&&v==='')continue;
+    if(k==='ids')check(Array.isArray(v)&&v.length>0&&v.length<=50&&v.every(s=>typeof s==='string'&&s.trim()),'Controleer de agenda-ID’s');
+    else if(k==='entities')check(v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([field,id])=>/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(field)&&/^sensor\.[a-z0-9_]+$/.test(id)),'Controleer je sensor-ID’s');
+    else if(k==='latitude'||k==='longitude')check(Number.isFinite(v)&&Math.abs(v)<=(k==='latitude'?90:180),'Ongeldige coördinaten');
+    else check(typeof v===typeof defaults[name][k],'Controleer '+k);
+    next[k]=typeof v==='string'?v.trim():v;
+  }
+  if(next.url!==undefined && (next.enabled||next.url!==old.url)){
+    let u;try{u=new URL(next.url);}catch{}
+    check(u&&['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!u.search&&!u.hash,'Geef een geldig serveradres op');
+    if(next.url!==old.url)check((input.key||input.token)?.trim(),'Vul bij een ander adres je sleutel opnieuw in');
+  }
+  if(next.enabled){
+    for(const k of ['url','key','user','userId','clientId','clientSecret'])
+      if(k in next)check(next[k],'Vul '+k+' in');
+    if(name==='home')check(next.token,'Vul het token in');
+    if(name==='jellyfin')check(/^[a-f0-9-]{32,36}$/i.test(next.userId),'Controleer de Jellyfin-gebruikers-ID');
+  }
+  c[name]=next;
+  return c;
+}
+export function dashboard(store,sync){
+  const sessions=new Map(),pending=new Map();
+  function valid(token){
+    for(const [k,end] of sessions)if(end<Date.now())sessions.delete(k);
+    for(const [k,item] of pending)if(item.until<Date.now())pending.delete(k);
+    return sessions.has(token);
+  }
+  async function handle(req,res,path,url,send){
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+    if(req.method==='GET'&&files.has(path)){
+      const file=files.get(path);
+      res.setHeader('content-type',types[file.split('.')[1]]+'; charset=utf-8');
+      res.end(readFileSync(new URL('./web/'+file,import.meta.url)));return true;
+    }
+    if(!path.startsWith('/ui/'))return false;
+    const token=req.headers.authorization?.replace(/^Bearer /,'');
+    if(path!=='/ui/pair')check(valid(token),'Meld je opnieuw aan',401);
+    let b={};
+    if(req.method==='POST'){
+      check(req.headers['content-type']?.split(';')[0]==='application/json','JSON vereist',415);
+      let raw='';req.setEncoding('utf8');
+      for await(const part of req){raw+=part;check(raw.length<32768,'Te groot',413);}
+      try{b=JSON.parse(raw);}catch{check(false,'Ongeldige invoer');}
+      check(b&&typeof b==='object'&&!Array.isArray(b),'Ongeldige invoer');
+    }
+    const route=req.method+' '+path.slice(4);
+    if(route==='POST pair'){
+      const pair=read('pair');
+      check(pair?.until>Date.now()&&typeof b.code==='string'&&pair.hash===createHash('sha256').update(b.code.trim()).digest('hex'),'Ongeldige of verlopen code',401);
+      save('pair',{});const id=nonce();sessions.set(id,Date.now()+43200000);send({id});return true;
+    }
+    if(route==='POST logout'){sessions.delete(token);pending.delete(token);send({ok:true});return true;}
+    if(route==='GET overview'){
+      const now=local()[0],d=day(url.searchParams.get('date')||now);
+      const daily=store.today(d);
+      const days=Array.from({length:7},(_,i)=>{
+        const date=new Date(Date.parse(daily.week.week)+86400000*i).toISOString().slice(0,10);
+        const item=store.today(date);
+        return {date,busy:item.context.busyMinutes,done:item.current.filter(x=>x.action==='done').length};
+      });
+      daily.overrides=store.manual(d);send({now,daily,days,year:store.wrapped(d.slice(0,4)),status:sync.status()});return true;
+    }
+    if(route==='GET settings'){send(visible());return true;}
+    if(route==='GET sensors'){
+      try{send({ids:await sensorIds(settings().home)});}catch{check(false,'Controleer je Home Assistant-adres en token.');}
+      return true;
+    }
+    if(route==='POST source'){
+      const c=edited(b.name,b.values);
+      if(b.name==='google'){
+        check(typeof b.gmail==='boolean'&&typeof b.calendar==='boolean','Kies een Google-dienst');
+        c.gmail.enabled=b.gmail;c.calendar.enabled=b.calendar;
+        if(b.ids)c.calendar=edited('calendar',{ids:b.ids,enabled:b.calendar}).calendar;
+      }
+      if(b.connect){
+        check(['google','spotify','strava'].includes(b.name),'Geen OAuth-bron');
+        let flow;try{flow=authorize(b.name,c);}catch{check(false,'Controleer clientgegevens en gekozen diensten.');}
+        pending.set(token,{flow,c,name:b.name,until:Date.now()+600000});
+        send({url:flow.url});return true;
+      }
+      save('sources',c);send({ok:true});return true;
+    }
+    if(route==='POST callback'){
+      const item=pending.get(token);check(item,'Start opnieuw met verbinden');
+      pending.delete(token);
+      try{await item.flow.finish(b.url);}catch{check(false,'Koppelen mislukt. Controleer de volledige terugkeer-URL en probeer opnieuw.');}
+      const c=settings();
+      for(const k of item.name==='google'?['google','calendar','gmail']:[item.name])c[k]=item.c[k];
+      save('sources',c);send({ok:true});return true;
+    }
+    if(route==='POST test'){
+      check(Object.hasOwn(defaults,b.name),'Onbekende bron');
+      check(!sync.status().active,'Synchronisatie bezig. Probeer straks opnieuw.',409);
+      const names=b.name==='google'?['calendar','gmail']:[b.name];
+      await sync.sync(true,names);send(sync.status());return true;
+    }
+    check(false,'Onbekende route',404);
+  }
+  return {handle,valid};
+}
