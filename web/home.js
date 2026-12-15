@@ -53,7 +53,7 @@ function haChart(points,unit){
   const first=points[0].at,last=points.at(-1).at;
   const path=points.map(p=>(4+392*(p.at-first)/(last-first||1))+','+(hi===lo?55:100-90*(p.value-lo)/(hi-lo))).join(' ');
   const stamp=t=>new Date(t).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'});
-  return '<p>Min. '+num(lo)+' · Max. '+num(hi)+' '+esc(unit)+' · '+points.length+' metingen</p><svg viewBox="0 0 400 110" width="100%" aria-label="Verloop"><polyline points="'+path+'" stroke="#b6a7ff" fill="none" stroke-width="2"/><circle cx="'+path.split(' ').at(-1).split(',')[0]+'" cy="'+path.split(',').at(-1)+'" r="3" fill="#b6a7ff"/></svg><sub>'+stamp(first)+' – '+stamp(last)+'</sub>';
+  return '<p>Min. '+num(lo)+' · Max. '+num(hi)+' '+esc(unit)+' · '+points.length+' metingen</p><svg viewBox="0 0 400 110" width="100%" aria-label="Verloop"><polyline points="'+path+'" stroke="#3FA6E6" fill="none" stroke-width="2"/><circle cx="'+path.split(' ').at(-1).split(',')[0]+'" cy="'+path.split(',').at(-1)+'" r="3" fill="#3FA6E6"/></svg><sub>'+stamp(first)+' – '+stamp(last)+'</sub>';
 }
 async function haAction(cmd,id){
   const data=inventoryData;
@@ -107,7 +107,7 @@ function liveTile(d,k,label,value,unit,i){
   const h=key&&d.health,reading=h?.fields[key];
   const offline=h?.connection==='offline',cached=offline&&reading?.status==='ok';
   if(cached)value=reading.value;
-  if(key==='sleepMinutes'&&value!=null)value=Math.floor(value/60)+'u '+value%60+'m';
+  if(key==='sleepMinutes'&&value!=null)value=duration(value);
   let note='',action=i===3&&!demo?'page:planner':'checkin';
   if(!h&&key&&!demo&&d.day===state.now&&!state.status.sources.home?.enabled&&value==null){
     action='source:home';note='Home Assistant koppelen';
@@ -124,7 +124,8 @@ function liveTile(d,k,label,value,unit,i){
     else note=value==null?'Geen bron · Zoek sensor':'Andere invoer';
     action=h.connection==='denied'?'source:home':'health-detail:'+key;
   }
-  return btn(action,'<span>'+icon(k)+label+'</span><strong>'+(typeof value==='string'?value:num(value))+' <small>'+(value!=null?unit:'')+'</small></strong>'+(note?'<sub class="healthNote">'+esc(note)+'</sub>':''),'metric panel tint'+i);
+  const share=key==='bodyBattery'?[value,100]:key==='steps'?[value,10000]:null;
+  return btn(action,'<span>'+icon(k)+label+'</span><strong>'+(typeof value==='string'?value:num(value))+(value!=null&&unit?' <small>'+unit+'</small>':'')+'</strong>'+(note?'<sub class="healthNote">'+esc(note)+'</sub>':'')+(share&&share[0]!=null?meter(...share,label):''),'metric tint'+i);
 }
 function healthDetail(key){
   const h=state.daily.health,r=h.fields[key];

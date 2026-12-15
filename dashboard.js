@@ -5,9 +5,12 @@ import {schedule,googleTimes,agendaInfo,editAgenda,googleList,feeds,readFeed} fr
 import {healthOptions,liveHealth,inventory,categories,entityId,originKey,pastDay,selected} from './collect/home.js';
 import {midnight,sensorIds,shift} from './collect/providers.js';
 import {check,local,day} from './store.js';
+import {add,between} from './base.js';
+import {evidence,rewards,season,xpByEffort} from './rules.js';
+import {goalMetrics} from './season.js';
 
-const files=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/home.js','home.js'],['/agenda.js','agenda.js'],['/art.js','art.js'],['/apple-touch-icon.png','apple-touch-icon.png']]);
-const types={html:'text/html',css:'text/css',js:'text/javascript',png:'image/png'};
+export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
+const types={html:'text/html',css:'text/css',js:'text/javascript',png:'image/png',woff2:'font/woff2'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
 function visible(){
@@ -55,6 +58,14 @@ export function dashboard(store,sync,mode){
     try{cfg=settings().home;}catch{return store.today(d,{connection:'denied',fields:{}});}
     return store.today(d,await current(cfg,d));
   }
+  function seasonPage(year){
+    check(/^20\d\d$/.test(year),'Ongeldig seizoen');
+    const now=local()[0],w=store.wrapped(year);
+    return {season:season(year,now),level:w.level,into:w.into,need:w.need,xp:w.xp,rank:w.rank,lifetime:w.lifetimeLevel,completed:w.completed,
+      goals:store.play.goals(year,now),bingo:store.play.bingo(year,now),capsule:store.play.capsule(year,now),records:store.play.records(year,now),
+      archive:store.play.archive(now),metrics:goalMetrics,rewards,
+      routines:store.quests.list(true).map(({id,label,archived})=>({id,label,archived}))};
+  }
   const sessions=new Map(),pending=new Map();
   function valid(token){
     for(const [k,end] of sessions)if(end<Date.now())sessions.delete(k);
@@ -68,7 +79,7 @@ export function dashboard(store,sync,mode){
     if(req.method==='GET'&&files.has(path)){
       const file=files.get(path);
       const type=types[file.split('.')[1]];
-      if(type==='image/png'){res.setHeader('content-type',type);res.end(readFileSync(new URL('./web/'+file,import.meta.url)));return true;}
+      if(['image/png','font/woff2'].includes(type)){res.setHeader('content-type',type);res.setHeader('cache-control','private, max-age=604800');res.end(readFileSync(new URL('./web/'+file,import.meta.url)));return true;}
       res.setHeader('content-type',type+'; charset=utf-8');
       const content=readFileSync(new URL('./web/'+file,import.meta.url),'utf8');
       res.end(file==='index.html'?content.replace('<html lang="nl">','<html lang="nl" data-mode="'+mode+'">'):content);return true;
@@ -125,16 +136,45 @@ export function dashboard(store,sync,mode){
     }
     if(route==='GET overview'){
       const now=local()[0],d=day(url.searchParams.get('date')||now);
-      const daily=await dayReport(d);
+      let daily=await dayReport(d);
+      // Live metingen van vandaag tellen meteen mee, ook als Atlas ze niet bewaart.
+      const live=d===now?Object.fromEntries(['steps','sleepMinutes'].map(k=>[k,daily.context[k]]).filter(([,v])=>v!=null)):{};
+      const added=store.settle(now,live);
+      if(added.length)daily=store.today(d,daily.health);
+      const xp=new Map(store.series(daily.week.week,add(daily.week.week,6)).map(x=>[x.date,x.xp]));
       const days=Array.from({length:7},(_,i)=>{
         const date=new Date(Date.parse(daily.week.week)+86400000*i).toISOString().slice(0,10);
         const item=date===d?daily:store.today(date);
-        return {date,steps:item.context.steps,sleepMinutes:item.context.sleepMinutes,bodyBattery:item.context.bodyBattery,busy:item.context.busyMinutes,done:item.current.filter(x=>x.action==='done').length};
+        return {date,xp:xp.get(date)??0,steps:item.context.steps,sleepMinutes:item.context.sleepMinutes,bodyBattery:item.context.bodyBattery,busy:item.context.busyMinutes,done:item.current.filter(x=>x.action==='done').length};
       });
-      daily.overrides=store.manual(d);send({now,daily,days,year:store.wrapped(d.slice(0,4)),status:sync.status()});return true;
+      daily.overrides=store.manual(d);
+      send({now,daily,days,added,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status()});return true;
     }
+    if(route==='GET season'){send(seasonPage(url.searchParams.get('year')||local()[0].slice(0,4)));return true;}
+    if(['POST goal','POST goal-step','POST goal-remove','POST bingo','POST capsule'].includes(route)){
+      const p=store.play;
+      const r=route==='POST goal'?p.saveGoal(b):route==='POST goal-step'?p.stepGoal(b.id,b.value):route==='POST goal-remove'?p.removeGoal(b.id):route==='POST bingo'?p.setBingo(b):p.addCapsule(b);
+      store.settle();send({ok:true,id:r.id});return true;
+    }
+    if(route==='GET medals'){send({items:store.medals.overview()});return true;}
+    if(route==='POST seen'){send(store.seen(b.ids));return true;}
+    if(route==='GET skills'){send({items:store.skills(day(url.searchParams.get('date')||local()[0]))});return true;}
+    if(route==='GET challenges'){
+      const sources=sync.status().sources;
+      send({items:store.quests.list(true),xp:xpByEffort,evidence:Object.entries(evidence).map(([id,e])=>({id,label:e.label,unit:e.unit,min:e.min,max:e.max,
+        ready:e.sources.some(s=>sources[s]?.enabled)}))});return true;
+    }
+    if(route==='POST challenge'){const item=store.quests.save(b);store.settle();send(item);return true;}
+    if(route==='POST challenge-archive'){send(store.quests.archive(b.id,b.archived));return true;}
+    if(route==='GET series'){
+      const from=day(url.searchParams.get('from')),to=day(url.searchParams.get('to'));
+      check(between(from,to)>=0&&between(from,to)<=400,'Kies een periode van maximaal 400 dagen');
+      send({days:store.series(from,to)});return true;
+    }
+    if(route==='GET backups'){send({items:store.backups()});return true;}
     if(route==='GET schedule'){
       const d=day(url.searchParams.get('date')||local()[0]);
+      if(mode==='demo'){send(sync.agenda(d));return true;}
       send(await schedule(settings(),midnight(d),midnight(shift(d,7))));return true;
     }
     if(route==='GET agendas'){send(agendaInfo(settings()));return true;}

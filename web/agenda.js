@@ -67,6 +67,10 @@ async function agendaSave(body){
   modal.close();toast('Opgeslagen · je planning wordt bijgewerkt');await load();
 }
 
+// Tijden in Nederland, met een punt zoals in de rest van Atlas.
+const isoDay=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'});
+const clock=t=>new Date(t).toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'}).replace(':','.');
+const span=e=>({first:e.dayStart||isoDay(e.start),last:e.dayEnd?dayadd(e.dayEnd,-1):isoDay(Math.max(e.start,e.end-1))});
 let plannerData,plannerSelected='';
 function plannerPage(){
   plannerData=null;plannerSelected='';
@@ -75,7 +79,7 @@ function plannerPage(){
   return '<section class="panel planner"><div class="planTools"><div class="switches">'+
     small('week-shift:-7','left','Vorige week')+btn('date',stamp(monday)+' – '+stamp(dayadd(monday,6)),'soft')+
     small('week-shift:7','right','Volgende week')+btn('pick:'+state.now,'Vandaag','soft')+'</div>'+
-    btn('page:agendas',icon('gear')+' Beheren','soft')+'</div><div id="plannerBody" role="status">Week ophalen…</div></section>';
+    (demo?'':btn('page:agendas',icon('gear')+' Beheren','soft'))+'</div><div id="plannerBody" role="status">Week ophalen…</div></section>';
 }
 async function plannerLoad(){
   const target=$('#plannerBody'),monday=state.daily.week.week;
@@ -83,9 +87,8 @@ async function plannerLoad(){
     const reply=await getSchedule(monday);
     if(!target.isConnected)return;
     const days=Array.from({length:7},(_,i)=>dayadd(monday,i));
-    const iso=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'});
     const rows=reply.sources.flatMap((s,i)=>s.events.map(e=>({...e,index:i,
-      first:e.dayStart||iso(e.start),last:e.dayEnd?dayadd(e.dayEnd,-1):iso(Math.max(e.start,e.end-1))}))).sort((a,b)=>a.start-b.start);
+      ...span(e)}))).sort((a,b)=>a.start-b.start);
     plannerData={...reply,days,rows};
     if(!reply.sources.length){
       target.innerHTML='<h3>Voeg je eerste agenda toe</h3><p>Koppel Google of plak een iCal-link om hier je afspraken te zien.</p>'+btn('page:agendas','Agenda’s beheren','primary');
@@ -103,7 +106,6 @@ function plannerDay(day){
   plannerSelected=day==='all'?'':day;
   const {sources,days,rows,warnings}=plannerData;
   const source=$('#planSource').value;
-  const clock=t=>new Date(t).toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'});
   const byDay=days.map(d=>rows.filter(r=>(source===''||String(r.index)===source)&&r.first<=d&&r.last>=d));
   $('#planDays').innerHTML=days.map((d,i)=>btn('planner-day:'+d,date(d,{weekday:'short'})+'<b>'+Number(d.slice(8))+'</b><i>'+
     [...new Set(byDay[i].map(e=>e.index))].slice(0,4).map(n=>'<em class="dot tone'+n%5+'"></em>').join('')+'</i>',
@@ -112,42 +114,23 @@ function plannerDay(day){
     if(plannerSelected&&plannerSelected!==d||!plannerSelected&&!byDay[i].length)return '';
     return '<div class="planDay"><h3>'+(d===state.now?'Vandaag · ':'')+date(d,{weekday:'long',day:'numeric',month:'long'})+'</h3>'+
       byDay[i].map(e=>{
-        const s=sources[e.index],when=e.allDay?'Hele dag':(d>e.first?'00:00':clock(e.start))+' – '+(d<e.last?'24:00':clock(e.end));
+        const s=sources[e.index],when=e.allDay?'Hele dag':(d>e.first?'00.00':clock(e.start))+' – '+(d<e.last?'24.00':clock(e.end));
         return '<article class="planEvent tone'+e.index%5+'"><time>'+when+'</time><div><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Alleen bekijken')+(e.free?' · Vrij':'')+'</sub></div></article>';
       }).join('')+(byDay[i].length?'':'<p>Geen afspraken gevonden voor deze dag.</p>')+'</div>';
   }).join('')||'<p>'+(sources.some(s=>s.failed)?'Agenda deels onbereikbaar. Controleer de meldingen hieronder.':'Geen afspraken gevonden voor deze week.')+'</p>';
 }
 
-// Share a short-lived request between Today and the full week. Never persist event text.
-let weekRequest;
-function clearSchedule(){weekRequest=null;plannerData=null;}
+// Vandaag en de weekagenda delen één aanvraag van twee minuten. Afspraakteksten worden nooit opgeslagen.
+let weekRequest,weekSeen;
+function clearSchedule(){weekRequest=null;weekSeen=null;plannerData=null;}
 function getSchedule(monday){
   if(weekRequest?.week===monday&&weekRequest.expires>Date.now())return weekRequest.result;
   const entry={week:monday,expires:Date.now()+120000};
-  entry.result=api('/ui/schedule?date='+monday).catch(e=>{
+  entry.result=api('/ui/schedule?date='+monday).then(data=>{weekSeen={week:monday,data};return data;},e=>{
     if(weekRequest===entry)weekRequest=null;
     throw e;
   });
   weekRequest=entry;return entry.result;
 }
-async function agendaPreview(){
-  const target=$('#agendaPreview'),d=state.daily.day;
-  if(!target)return;
-  const draw=(text,detail,action='page:planner')=>{
-    if(target.isConnected)target.innerHTML=btn(action,icon('calendar')+'<div><b>'+esc(text)+'</b><sub>'+esc(detail)+'</sub></div>'+icon('right'),'panel mini preview');
-  };
-  draw('Agenda ophalen…','Week bekijken');
-  try{
-    const reply=await getSchedule(state.daily.week.week);
-    if(!target.isConnected)return;
-    const iso=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'});
-    const clock=t=>new Date(t).toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'});
-    const items=reply.sources.flatMap(s=>s.events.map(e=>({...e,name:s.name}))).sort((a,b)=>a.start-b.start);
-    const daily=items.filter(e=>(e.dayStart||iso(e.start))<=d&&(e.dayEnd?dayadd(e.dayEnd,-1):iso(Math.max(e.start,e.end-1)))>=d);
-    const event=daily.find(e=>d!==state.now||e.end>Date.now())||daily[0]||items.find(e=>iso(e.start)>d);
-    if(!reply.sources.length)return draw('Agenda koppelen','Voeg Google Agenda of een abonnement toe','page:agendas');
-    if(!event)return draw(reply.sources.some(s=>s.failed)?'Agenda deels onbereikbaar':'Geen afspraken op deze dag',items.length+' deze week · Week bekijken');
-    const when=(daily.length?'':date(iso(event.start),{weekday:'short',day:'numeric'})+' · ')+(event.allDay?'Hele dag':clock(event.start)+' – '+clock(event.end));
-    draw(when+' · '+(event.title||event.name),event.name+' · '+items.length+' deze week');
-  }catch{draw('Agenda niet bereikbaar','Open de agenda voor details');}
-}
+// Wat er van deze week al bekend is, zonder te wachten.
+const knownSchedule=monday=>weekSeen?.week===monday?weekSeen.data:null;

@@ -1,23 +1,15 @@
 import {tables} from './collect/storage.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
+import {dirname} from 'node:path';
+import {add,check,day,local,monday,number,version} from './base.js';
+import {level,rankOf,ranks,season,skillCost,skills} from './rules.js';
+import {challenges} from './challenges.js';
+import {run,seasons} from './season.js';
+import {achievements} from './achievements.js';
+import {backups,daily as backup} from './backup.js';
 
-export const version=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
-export function check(ok, message, status=400) {
-  if (!ok) throw Object.assign(new Error(message), {status});
-}
-const number = (v,max) => Number.isInteger(v) && v>=0 && v<=max;
-export function day(s) {
-  check(typeof s==='string' && /^20\d\d-\d\d-\d\d$/.test(s) &&
-    Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s,'Gebruik een geldige datum (YYYY-MM-DD)');
-  return s;
-}
-export function local(now=new Date()) {
-  const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Amsterdam',dateStyle:'short',timeStyle:'short'}).format(now);
-  return parts.split(' ');
-}
-const add=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
-export const monday=d=>add(d,-((new Date(d).getUTCDay()+6)%7));
+export {check,day,local,monday,version};
 export function config(path) {
   const c=JSON.parse(readFileSync(path,'utf8'));
   check(number(c.busyWeekHours,168) && number(c.quietWeekHours,168) &&
@@ -50,6 +42,18 @@ export function open(file,settings) {
   const all=(sql,...params)=>db.prepare(sql).all(...params);
   const storage=tables(db);
   const context=d=>({...storage.context(d),...manual(d)});
+  const quests=challenges(db,storage,settings,context);
+  const play=seasons(db,{facts,list:quests.list});
+  const medals=achievements(db,{facts,list:quests.list,xpBetween:play.xpBetween});
+  // Alle dagen met gegevens in een periode: m per bron, c samengevat met je eigen invoer.
+  function facts(from,to){
+    const days=storage.range(from,to);
+    const own=new Map(all('SELECT day,data FROM context WHERE day BETWEEN ? AND ?',from,to).map(r=>[r.day,JSON.parse(r.data)]));
+    return new Map([...new Set([...days.keys(),...own.keys()])].sort().map(d=>{
+      const m=days.get(d)??{};
+      return [d,{m,c:{...storage.merge(m),...own.get(d)}}];
+    }));
+  }
   function manual(d) {
     return JSON.parse(db.prepare('SELECT data FROM context WHERE day=?').get(d)?.data??'{}');
   }
@@ -74,7 +78,7 @@ export function open(file,settings) {
     const mode=minutes>=60*c.busyWeekHours ? 0 : known.length===7 && minutes<=60*c.quietWeekHours ? 2 : 1;
     const done=all("SELECT day,routine FROM latest WHERE action='done' AND day BETWEEN ? AND ?",week,days[6]);
     return {week,knownDays:known.length,busyMinutes:minutes,mode:['busy','normal','quiet'][mode],
-      routines:c.routines.map(r=>{
+      routines:quests.list().map(r=>{
         const count=done.filter(x=>x.routine===r.id).length;
         const target=r.targets[mode];
         return {...r,target,count,remaining:Math.max(0,target-count)};
@@ -84,7 +88,7 @@ export function open(file,settings) {
   function preferences(d) {
     const rows=all(`SELECT day,routine,action FROM latest WHERE day>=? AND day<?
       AND action IN ('done','skip','defer')`,add(d,-56),d);
-    return settings().routines.map(({id})=>{
+    return quests.list().map(({id})=>{
       const history=rows.filter(row=>row.routine===id);
       let weight=0,positive=0;
       for(const row of history) {
@@ -115,7 +119,10 @@ export function open(file,settings) {
       if(info.sleepMinutes<c.shortSleepMinutes) reasons.push('short_sleep');
     }
     const lighter=reasons.length>0;
-    const current=all('SELECT routine,action,xp FROM latest WHERE day=?',d);
+    const metrics=storage.daily(d);
+    const current=all('SELECT routine,action,xp,reason FROM latest WHERE day=?',d).map(({reason,...x})=>({...x,via:x.action==='done'&&reason.startsWith('auto:')?reason.slice(5):null,
+      at:x.action==='accept'?/^om ([01]\d|2[0-3]):[0-5]\d$/.test(reason)?reason.slice(3):null:null}));
+    for(const r of p.routines)r.proof=quests.proof(r,metrics,info);
     const index=(new Date(d).getUTCDay()+6)%7;
     const insights=preferences(d);
     const score=r=>insights.find(x=>x.id===r.id).score??50;
@@ -125,19 +132,19 @@ export function open(file,settings) {
       (!lighter || (r.effort??2)<=1));
     if(c.personalize!==false) candidates.sort((a,b)=>score(b)-score(a));
     const suggestions=candidates.slice(0,lighter?1:3).map(r=>r.id);
-    return {version,health,metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
+    return {version,health,metrics,day:d,context:info,lighter,reasons,week:p,current,suggestions,
       accepted:current.filter(x=>x.action==='accept').map(x=>x.routine),
       insights,personalize:c.personalize!==false};
   }
   function record({date,routine,action,reason=''}) {
     day(date);
     check(['done','skip','defer','accept','undo'].includes(action) &&
-      typeof reason==='string' && reason.length<=300,'Ongeldige keuze of reden');
+      typeof reason==='string' && reason.length<=300 && !reason.startsWith('auto:'),'Ongeldige keuze of reden');
     check(action!=='done'||date<=local()[0],'Toekomstige activiteit');
-    const r=settings().routines.find(x=>x.id===routine);
-    check(r,'Onbekende routine',404);
+    const r=quests.list(true).find(x=>x.id===routine);
+    check(r&&(!r.archived||action==='undo'),'Onbekende routine',404);
     const prev=db.prepare('SELECT * FROM log WHERE day=? AND routine=? ORDER BY seq DESC LIMIT 1').get(date,routine);
-    if(prev?.action===action && prev.reason===reason) return prev;
+    if(prev?.action===action && (prev.reason===reason||prev.reason.startsWith('auto:'))) return prev;
     check(prev?.action!=='done'||action==='undo','Gebruik eerst undo',409);
     db.prepare('INSERT INTO log(day,routine,action,reason,xp,skill) VALUES(?,?,?,?,?,?)')
       .run(date,routine,action,reason,action==='done'?r.xp:0,r.skill);
@@ -156,8 +163,16 @@ export function open(file,settings) {
       }
       return out;
     }
-    const xp=done.reduce((sum,x)=>sum+x.xp,0);
-    const lifetimeXP=all("SELECT coalesce(sum(xp),0) AS xp FROM latest WHERE action='done'")[0].xp;
+    const prizes=all('SELECT day,xp,skill FROM awards WHERE day BETWEEN ? AND ?',year+'-01-01',year+'-12-31');
+    const months=totals('month'),bySkill=totals('skill');
+    for(const a of prizes){
+      (months[a.day.slice(0,7)]??={count:0,xp:0}).xp+=a.xp;
+      if(a.skill)(bySkill[a.skill]??={count:0,xp:0}).xp+=a.xp;
+    }
+    const bonus=prizes.reduce((sum,x)=>sum+x.xp,0);
+    const xp=done.reduce((sum,x)=>sum+x.xp,0)+bonus;
+    const lifetimeXP=play.xpBetween('2000-01-01','2099-12-31');
+    const now=level(xp),life=level(lifetimeXP);
     const dates=[...new Set(done.map(x=>x.day))];
     let longest=0,run=0,previous=null,end=null;
     for(const date of dates) {
@@ -172,14 +187,69 @@ export function open(file,settings) {
       const values=recorded.map(r=>r[k]).filter(Number.isInteger);
       return [k,{days:values.length,mean:values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null}];
     }));
-    const bestMonth=Object.entries(totals('month')).sort((a,b)=>b[1].xp-a[1].xp)[0];
+    const bestMonth=Object.entries(months).sort((a,b)=>b[1].xp-a[1].xp)[0];
     return {year,collected,steps:recorded.filter(r=>r.steps!=null).reduce((n,r)=>n+r.steps,0),longestActiveRun:{days:longest,end},averages,
       bestMonth:bestMonth?{month:bestMonth[0],...bestMonth[1]}:null,
-      deferred:rows.filter(r=>r.action==='defer').length,xp,level:1+Math.floor(xp/500),lifetimeXP,lifetimeLevel:1+Math.floor(lifetimeXP/500),
+      deferred:rows.filter(r=>r.action==='defer').length,xp,bonus,level:now.level,into:now.into,need:now.need,rank:rankOf(now.level).name,
+      lifetimeXP,lifetimeLevel:life.level,lifetimeInto:life.into,lifetimeNeed:life.need,
       completed:done.length,activeDays:new Set(done.map(r=>r.day)).size,
       skipped:rows.filter(r=>r.action==='skip').length,byRoutine:totals('routine'),
-      bySkill:totals('skill'),byMonth:totals('month'),
+      bySkill,byMonth:months,
       achievements:[1,10,50,100].filter(n=>done.length>=n).map(n=>({id:'complete-'+n,date:done[n-1].day}))};
+  }
+  // Vinkt af, rekent beloningen bij en haalt beloningen weg die niet meer kloppen.
+  function settle(today=local()[0],live={}) {
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const added=quests.verify(today,live);
+      const reconcile=(want,removable)=>{
+        const have=new Map(all('SELECT id,kind,made FROM awards').map(r=>[r.id,r]));
+        const ids=new Set(want.map(a=>a.id));
+        for(const a of want)if(!have.has(a.id))
+          db.prepare('INSERT INTO awards(id,kind,day,xp,skill,made) VALUES(?,?,?,?,?,?)').run(a.id,a.kind,a.day,a.xp,a.skill,today);
+        for(const r of have.values())if(!ids.has(r.id)&&removable(r))db.prepare('DELETE FROM awards WHERE id=?').run(r.id);
+      };
+      const open=play.open(today);
+      reconcile(play.earned(today),r=>r.kind!=='achievement'&&open.includes(r.id.split(':')[1]));
+      // Een achievement blijft van jou. Alleen een vergissing van vandaag draait weer terug.
+      reconcile(medals.earned(today),r=>r.kind==='achievement'&&r.made===today);
+      db.exec('COMMIT');
+      return added;
+    }catch(e){db.exec('ROLLBACK');throw e;}
+  }
+  function seen(ids) {
+    check(Array.isArray(ids)&&ids.length<=100&&ids.every(x=>typeof x==='string'),'Ongeldige lijst');
+    for(const id of ids)db.prepare('UPDATE awards SET seen=1 WHERE id=?').run('achievement:'+id);
+    return {ok:true};
+  }
+  function skillList(d) {
+    const rows=all("SELECT day,skill,xp FROM latest WHERE action='done' AND day<=? UNION ALL SELECT day,skill,xp FROM awards WHERE skill IS NOT NULL AND day<=?",d,d);
+    const year=d.slice(0,4),week=monday(d);
+    return [...new Set([...Object.keys(skills),...rows.map(r=>r.skill)])].map(name=>{
+      const own=rows.filter(r=>r.skill===name),xp=own.reduce((n,r)=>n+r.xp,0);
+      const before=own.filter(r=>r.day<year+'-01-01').reduce((n,r)=>n+r.xp,0);
+      return {name,about:skills[name]?.about??'Eigen skill',title:skills[name]?.title??null,xp,...level(xp,skillCost),season:xp-before,lastSeason:level(before,skillCost).level,
+        weeks:Array.from({length:8},(_,i)=>own.filter(r=>monday(r.day)===add(week,(i-7)*7)).reduce((n,r)=>n+r.xp,0))};
+    });
+  }
+  function game(d) {
+    const year=d.slice(0,4),w=wrapped(year),list=medals.overview();
+    const days=run(all("SELECT DISTINCT day FROM latest WHERE action='done' AND day<=? ORDER BY day",d).map(r=>r.day));
+    const best=skillList(d).sort((a,b)=>b.xp-a.xp)[0];
+    return {season:season(year,d),next:d.slice(5)>='11-01'?season(String(Number(year)+1),d):null,
+      level:w.level,into:w.into,need:w.need,xp:w.xp,rank:w.rank,nextRank:ranks.find(r=>r.from>w.level)??null,
+      lifetime:{level:w.lifetimeLevel,into:w.lifetimeInto,need:w.lifetimeNeed,xp:w.lifetimeXP},
+      title:best?.xp?best.title:null,streak:days.last&&days.last>=add(d,-1)?days.current:0,
+      won:list.filter(a=>a.day).length,total:list.length,latest:list.filter(a=>a.day).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,4),
+      fresh:list.filter(a=>a.fresh)};
+  }
+  function series(from,to) {
+    const out=new Map();
+    const at=d=>{if(!out.has(d))out.set(d,{date:d,xp:0,done:0});return out.get(d);};
+    for(const r of all("SELECT day,sum(xp) AS xp,count(*) AS n FROM latest WHERE action='done' AND day BETWEEN ? AND ? GROUP BY day",day(from),day(to)))Object.assign(at(r.day),{xp:r.xp,done:r.n});
+    for(const r of all('SELECT day,sum(xp) AS xp FROM awards WHERE day BETWEEN ? AND ? GROUP BY day',from,to))at(r.day).xp+=r.xp;
+    for(const [d,{c}] of facts(from,to))Object.assign(at(d),{steps:c.steps,sleepMinutes:c.sleepMinutes,bodyBattery:c.bodyBattery,busy:c.busyMinutes});
+    return [...out.values()].sort((a,b)=>a.date.localeCompare(b.date));
   }
   function tick(now=new Date()) {
     const [d,time]=local(now);
@@ -191,8 +261,12 @@ export function open(file,settings) {
       if(!db.prepare('SELECT 1 FROM plans WHERE week=?').get(w))
         db.prepare('INSERT OR IGNORE INTO plans VALUES(?,?)').run(w,JSON.stringify({created:now.toISOString(),...plan(w)}));
     }
+    settle(d);
+    if(file!==':memory:')try{backup(dirname(file),path=>db.prepare('VACUUM INTO ?').run(path),d);}
+    catch(e){console.error('Back-up mislukt:',e.message);}
   }
-  return {manual,storage,plan,record,update,today,wrapped,tick,
+  return {manual,storage,plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,skills:skillList,
+    backups:()=>file===':memory:'?[]:backups(dirname(file)),
     original:d=>JSON.parse(db.prepare('SELECT data FROM plans WHERE week=?').get(monday(day(d)))?.data??'null'),
     history:d=>all('SELECT * FROM log WHERE day=? ORDER BY seq',day(d)),close:()=>db.close()};
 }

@@ -1,10 +1,10 @@
-# Atlas Seasons · 0.5.4
+# Atlas Seasons · 0.6.0
 
-Persoonlijk dagdashboard voor één gebruiker met routines, seizoensstatistieken en optionele datakoppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
+Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
 ## ZimaOS en bestaande gegevens
 
-Voer na een Git-update op de laptop `node zima.js gebruiker@server` uit. De starter werkt ondersteunde versies 0.3.0 t/m 0.5.2 eenmalig bij, bewaart de oude map als back-up en opent een SSH-tunnel. Gebruik http://127.0.0.1:8794 zolang deze terminal open is.
+Voer na een Git-update op de laptop `node zima.js gebruiker@server` uit, of dubbelklik op Windows op **Atlas-zima.cmd**. De starter werkt ondersteunde versies vanaf 0.3.0 eenmalig bij, bewaart de oude map als back-up en opent een SSH-tunnel. Gebruik http://127.0.0.1:8794 zolang deze terminal open is.
 
 ### Op je telefoon via Tailscale
 
@@ -24,7 +24,7 @@ Ga naar Koppelingen → Home Assistant. Zet de koppeling aan, gebruik het basisa
 
 ### Agenda
 
-Open Agenda via het hoofdmenu of de tegel Gepland. De week toont naast de voor je planning gekozen agenda’s ook de in Google aangevinkte kalenders (als je de lijst mag lezen) en alle iCal-abonnementen. Vandaag toont een afspraak met een snelkoppeling naar die week. De browser houdt dit overzicht twee minuten in geheugen. Selecteer een dag, filter op een kalender of blader per week. Via Beheren kun je de selectie bijwerken. Atlas toont iCal-titels alleen op deze pagina en bewaart ze niet in de database. Google geeft standaard alleen bezette tijden. Voor namen kies je **Beheren → Google koppelen → Afspraaktitels lezen → Verbinden**. Dit vraagt Google om kalendergebeurtenissen te mogen lezen via calendar.events.readonly. Atlas vraagt alleen status, titel, tijden en beschikbaarheid op. Zonder die toestemming blijft de weergave van bezette tijd beschikbaar waar Google dat toestaat.
+Open Agenda via het hoofdmenu, via je profiel op een telefoon of via **Hele week** op Vandaag. De week toont naast de voor je planning gekozen agenda’s ook de in Google aangevinkte kalenders (als je de lijst mag lezen) en alle iCal-abonnementen. Vandaag toont je dag als tijdlijn en zoekt daarin vrije tijd voor je challenges. De browser houdt dit overzicht twee minuten in geheugen. Selecteer een dag, filter op een kalender of blader per week. Via Beheren kun je de selectie bijwerken. Atlas toont iCal-titels alleen op deze pagina en bewaart ze niet in de database. Google geeft standaard alleen bezette tijden. Voor namen kies je **Beheren → Google koppelen → Afspraaktitels lezen → Verbinden**. Dit vraagt Google om kalendergebeurtenissen te mogen lezen via calendar.events.readonly. Atlas vraagt alleen status, titel, tijden en beschikbaarheid op. Zonder die toestemming blijft de weergave van bezette tijd beschikbaar waar Google dat toestaat.
 
 ### Agenda’s en abonnementen
 
@@ -68,9 +68,13 @@ Houd de SSH-sessie open en open op je laptop http://127.0.0.1:8791. Controleer i
 
 ## In de app
 
-- Vandaag toont dagadvies op basis van regels, een inklapbare spelerskaart, stappen, slaap, energie, bezette tijd en weekdoelen. Check-in corrigeert gemeten waarden. Leegmaken herstelt de bronwaarde.
-- Bij Challenges kun je voltooien, accepteren, overslaan of uitstellen. Uitstellen registreert een keuze zonder een afspraak te verplaatsen.
-- Statistieken en Profiel gebruiken het kalenderjaar van de geselecteerde dag. In Statistieken kun je per week wisselen tussen stappen, slaap, Body Battery en agenda. Gemiddelden slaan ontbrekende waarden over. Instellingen bewaren naam en kaartvoorkeur in de browser.
+- **Vandaag** toont een advies op basis van regels, je dag als tijdlijn, je challenges, gezondheid, week en jaardoelen. Atlas stelt een vrij moment voor. **Inplannen** zet de challenge op je planning in Atlas en wijzigt niets in je agenda. **Rustig aan** beperkt het advies tot één lichte challenge en is terug te draaien. Check-in corrigeert gemeten waarden. Leegmaken herstelt de bronwaarde.
+- **Challenges** maak je zelf: elke dag of een aantal keer per week, met skill, moeilijkheid en duur. Een weekaantal past zich met één aan bij een drukke of rustige week. Archiveren bewaart je verdiende XP. Een wijziging geldt voor nieuwe voltooiingen.
+- **Automatisch afvinken** gebruikt je koppelingen: krachttraining (Hevy of Strava), sport, afstand, stappen, slaap, GitHub, kennisvragen en studietijd. Atlas kijkt 30 dagen terug, maar nooit verder dan de dag waarop je de controle instelde. Dezelfde training in twee apps telt één keer. Draai je iets terug, dan vinkt Atlas die dag niet opnieuw af.
+- **Skills** hebben elk een eigen level dat over alle seizoenen doorloopt.
+- **Achievements** hebben zeven zeldzaamheden. Verborgen achievements zie je pas als je ze haalt, limited editions zijn alleen in hun eigen periode te halen. De beweging bij een nieuw achievement stel je in op Volledig, Rustig of Uit.
+- **Season** bevat je jaardoelen, bingokaart, records, tijdcapsule en eerdere seizoenen. Season 0 loopt in december 2026, Season 2027 begint op 1 januari. Vanaf november kun je het volgende seizoen al klaarzetten. De tekst in je tijdcapsule blijft tot 31 december dicht, ook voor de API.
+- **Statistieken** toont je jaar per dag, XP per skill en per week je XP, stappen, slaap, Body Battery en agenda. Gemiddelden slaan ontbrekende waarden over. Instellingen bewaart naam en beweging in de browser.
 - Koppelingen toont per dienst de laatste synchronisatie en fouten. Leeggelaten sleutels blijven bewaard. Na een adreswijziging is een nieuwe sleutel verplicht. Zet de dienst aan en kies **Opslaan en testen**. Dit bewaart de instellingen ook als de test mislukt. **Test opgeslagen gegevens** gebruikt de laatst opgeslagen waarden. Uitschakelen bewaart de configuratie.
 - Voor Google, Spotify en Strava gebruik je Verbinden. Verleen toestemming bij de dienst en plak uitsluitend in de app de volledige lokale terugkeer-URL. De bestaande configuratie blijft tot afronding actief. Voor Home Assistant volstaan het basisadres en een toegangstoken. De XML- en JSON-import blijven bestandsgestuurd.
 - Zie [SOURCES.md](SOURCES.md) voor de vereisten per bron. Sleutels en OAuth-gegevens blijven als bestanden in data staan, ook in lokale back-ups. Houd deze mappen privé.
@@ -110,6 +114,8 @@ node --test
 node server.js
 ```
 
+Een nieuwe versie uitbrengen: `node release.js 0.7.0 "Wat er nieuw is"`. Dat werkt versie en controlegetallen bij, draait alle tests en maakt twee commits. Pushen doe je zelf.
+
 Voer in een tweede terminal `node client.js day` uit. Open de repository in VS Code en pas routines.json aan. Controleer met `node client.js week`.
 
 ## Versie 0.3
@@ -142,7 +148,7 @@ In een tweede terminal in dezelfde map:
     node client.js wrapped year=2027
     node client.js checkin routine=gym action=undo
 
-Dit zijn echte mutaties in de gekozen omgeving. Gebruik lokaal voor voorbeelden. De VS Code-debugconfiguratie start apart op 8792 met data/local-test. Gebruik voor die client dezelfde PORT en DATA_DIR. Test.js gebruikt altijd tijdelijke opslag. De tests verwachten de drie standaardroutines.
+Dit zijn echte mutaties in de gekozen omgeving. Gebruik lokaal voor voorbeelden. Het dashboard gebruikt eigen routes onder /ui, die een gekoppelde sessie vragen. De VS Code-debugconfiguratie start apart op 8792 met data/local-test. Gebruik voor die client dezelfde PORT en DATA_DIR. Test.js gebruikt altijd tijdelijke opslag. De tests verwachten de drie standaardroutines.
 
 ## API voor het ontwerpteam
 
@@ -163,5 +169,8 @@ Datum en jaar zijn standaard vandaag en het lokale jaar. Voorbeeldbody {"date":"
 
 - Week van maandag tot zondag. Vul busyMinutes per dag in met de totale bezette tijd zonder overlap. Vanaf 35 uur is het druk. Voor een rustige week van maximaal 15 uur moeten alle zeven dagen bekend zijn. Anders geldt normaal. De eerste momentopname van volgende week volgt vrijdag vanaf 18.00 uur zolang de service draait. Inhalen kan in het weekend. Bij opstart wordt ook de lopende week vastgelegd.
 - Dagadvies wordt bij opvragen berekend. Eigen energie heeft voorrang, anders tellen Body Battery en slaap mee. Een lage waarde beperkt het aantal suggesties. Dit zijn aanpasbare spelregels. Geen medische beoordeling, actieve meldingen, getraind model of automatische kalenderwijzigingen.
-- De actuele laatste keuze bepaalt of een routine meetelt. De log blijft behouden. XP telt per kalenderjaar en over alle jaren, één level per 500 XP. Badges bij 1, 10, 50 en 100 voltooiingen.
-- Stop voor een back-up de container tijdelijk en kopieer de volledige map app inclusief data naar een beveiligde locatie. Herstel alleen met gestopte container. Bewaar data en token buiten Git. Voor tokenrotatie stop je de app, verplaats je data/token en start je opnieuw.
+- De actuele laatste keuze bepaalt of een challenge meetelt. De log blijft behouden. XP telt per kalenderjaar en over alle jaren.
+- Van level n naar n+1 kost 300 + 100 × (n − 1) XP, met een maximum van 3.000. Skills kosten 100 + 50 × (n − 1), met een maximum van 1.500. Deze regels staan in rules.js. Laat ze vanaf 1 januari 2027 ongemoeid, anders verspringt je level.
+- Rangen: Brons, Zilver (level 10), Goud (20), Platina (28), Diamant (36), Crystal (45), Legendary (55) en Mythic (70).
+- Atlas maakt elke dag een kopie van de database in data/backups. Je houdt de laatste 14 dagen en één kopie per maand, tot een jaar terug. `node restore.js` toont de lijst, `node restore.js 2027-01-15` zet een kopie klaar die bij de volgende start wordt gebruikt. Op ZimaOS: `sudo docker exec atlas-seasons node restore.js` en daarna `sudo docker restart atlas-seasons`. Je vorige database blijft bewaard als seasons-voor-herstel-….sqlite.
+- Deze kopieën staan op dezelfde schijf en bevatten geen sleutels. Kopieer voor een volledige back-up ook de map app inclusief data naar een beveiligde locatie, met gestopte container. Bewaar data en token buiten Git. Voor tokenrotatie stop je de app, verplaats je data/token en start je opnieuw.

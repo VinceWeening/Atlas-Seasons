@@ -65,8 +65,18 @@ export function tables(db){
   }
   const byDay=db.prepare('SELECT source,metrics FROM collected WHERE day=?');
   const daily=d=>Object.fromEntries(byDay.all(d).map(x=>[x.source,JSON.parse(x.metrics)]));
-  function context(d){
-    const m=daily(d),out={};
+  const context=d=>merge(daily(d));
+  // Eén leesactie voor een hele periode. Geeft per dag de waarden per bron.
+  function range(from,to){
+    const out=new Map();
+    for(const r of db.prepare('SELECT source,day,metrics FROM collected WHERE day BETWEEN ? AND ? ORDER BY day').all(from,to)){
+      if(!out.has(r.day))out.set(r.day,{});
+      out.get(r.day)[r.source]=JSON.parse(r.metrics);
+    }
+    return out;
+  }
+  function merge(m){
+    const out={};
     for(const field of ['sleepMinutes','bodyBattery','busyMinutes','energy','steps']){
       const value=m.manual?.[field]??m.phone?.[field]??m.calendar?.[field]??m.home?.[field]??m.apple?.[field];
       if(value!=null)out[field]=value;
@@ -102,5 +112,5 @@ export function tables(db){
     db.prepare("DELETE FROM collected WHERE source='calendar' AND day>=?").run(today);
     mark('calendar',{});
   }
-  return {resetCalendar,homeHistory,pruneHome,ingest,mark,info,daily,annual,context,phone};
+  return {resetCalendar,homeHistory,pruneHome,ingest,mark,info,daily,annual,context,merge,range,phone};
 }

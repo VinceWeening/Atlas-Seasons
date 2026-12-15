@@ -1,5 +1,6 @@
 import {issueCode} from './pair.js';
-import {dashboard} from './dashboard.js';
+import {dashboard,files} from './dashboard.js';
+import {applyRestore} from './backup.js';
 import {collector} from './collect/sync.js';
 import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
@@ -19,7 +20,8 @@ export function api(store,key,sync=collector(store.storage),mode='standard') {
       const path=url.pathname;
       if(req.method==='GET' && path==='/health') return send({ok:true,service:'atlas-seasons'});
       if(mode==='demo'){
-        const allowed=req.method==='GET'?['/','/style.css','/art.js','/app.js','/home.js','/agenda.js','/ui/overview']:['/v1/context','/v1/checkin'];
+        const allowed=req.method==='GET'?[...files.keys(),...['overview','schedule','season','medals','skills','challenges','series','backups'].map(r=>'/ui/'+r)]:
+          ['/v1/context','/v1/checkin',...['goal','goal-step','goal-remove','bingo','capsule','seen','challenge','challenge-archive'].map(r=>'/ui/'+r)];
         check(allowed.includes(path),'Deze functie is uitgeschakeld in de demo',403);
       }
       if(await ui.handle(req,res,path,url,send))return;
@@ -53,7 +55,9 @@ export function api(store,key,sync=collector(store.storage),mode='standard') {
           catch(e){if(e.message==='format')check(false,'Verwacht numerieke dagwaarden');throw e;}
         }
         if(path==='/v1/context') return send(store.update(date,fields));
-        return send(store.record({date,...fields}));
+        const entry=store.record({date,...fields});
+        store.settle();
+        return send(entry);
       }
       send({error:'Onbekende route'},404);
     } catch(e) {
@@ -79,6 +83,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     try {rules=config('routines.json');} catch(e){console.error('Laatste geldige regels blijven actief:',e.message);}
     return rules;
   }
+  const previous=applyRestore(dir);
+  if(previous)console.log('Back-up teruggezet. Je vorige gegevens staan in '+previous);
   const store=open(dir+'/seasons.sqlite',settings);
   const sync=collector(store.storage);
   const server=api(store,key,sync,localRun?'local':process.cwd()==='/seasons/app'?'zima':'standard');
