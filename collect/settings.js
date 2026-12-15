@@ -10,7 +10,7 @@ export const defaults={
   spotify:{enabled:false,clientId:''},
   hevy:{enabled:false,key:''},
   github:{enabled:false,user:'',token:''},
-  home:{enabled:false,url:'',token:'',entities:{}},
+  home:{enabled:false,url:'',token:'',entities:{},history:[],excluded:[]},
   immich:{enabled:false,url:'',key:''},
   jellyfin:{enabled:false,url:'',key:'',userId:''},
   weather:{enabled:false,latitude:null,longitude:null},
@@ -56,7 +56,7 @@ async function exchange(k,c,fields){
 export function authorize(k,c){
   const {client_id}=identity(k,c);
   let scope=k==='spotify'?'user-read-recently-played':c.strava.includePrivate?'activity:read_all':'activity:read';
-  if(k==='google')scope=[c.calendar.enabled?'calendar.events.freebusy':'',c.gmail.enabled?'gmail.readonly':'']
+  if(k==='google')scope=[c.calendar.enabled?'calendar.events.freebusy':'',c.calendar.enabled?'calendar.calendarlist.readonly':'',c.gmail.enabled?'gmail.readonly':'']
     .filter(Boolean).map(s=>'https://www.googleapis.com/auth/'+s).join(' ');
   ensure(scope,'config');
   const state=randomBytes(24).toString('hex');

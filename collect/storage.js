@@ -16,12 +16,19 @@ export function tables(db){
     CREATE TABLE IF NOT EXISTS collector_events(
       source TEXT,id TEXT,day TEXT,kind TEXT,PRIMARY KEY(source,id));
     CREATE INDEX IF NOT EXISTS collector_day ON collector_events(source,day);
+    CREATE TABLE IF NOT EXISTS home_samples(
+      origin TEXT,id TEXT,at INTEGER,value REAL,unit TEXT,PRIMARY KEY(origin,id,at));
+    CREATE INDEX IF NOT EXISTS home_age ON home_samples(at);
     CREATE TABLE IF NOT EXISTS sync_status(source TEXT PRIMARY KEY,info TEXT NOT NULL);`);
   const put=db.prepare('INSERT OR REPLACE INTO collected VALUES(?,?,?)');
   const status=db.prepare('INSERT OR REPLACE INTO sync_status VALUES(?,?)');
   const lookup=db.prepare('SELECT info FROM sync_status WHERE source=?');
   const info=s=>JSON.parse(lookup.get(s)?.info||'{}');
   const mark=(s,v)=>status.run(s,JSON.stringify(v));
+  const sample=db.prepare('INSERT OR REPLACE INTO home_samples VALUES(?,?,?,?,?)');
+  const pruneHome=()=>db.prepare('DELETE FROM home_samples WHERE at<?').run(Date.now()-30*86400000);
+  const homeHistory=(origin,id)=>db.prepare('SELECT at,value,unit FROM home_samples WHERE origin=? AND id=? AND at>=? ORDER BY at')
+    .all(origin,id,Date.now()-30*86400000);
   function ingest(source,result,meta){
     db.exec('BEGIN IMMEDIATE');
     try{
@@ -39,7 +46,12 @@ export function tables(db){
         for(const d of days)put.run(source,d,JSON.stringify(Object.fromEntries(group.all(source,d).map(x=>[x.kind,x.n]))));
         count=days.size;
       }else{
-        const data=source==='apple'?result.snapshot:result;
+        const ha=source==='home'&&Array.isArray(result.samples);
+        if(ha){
+          const at=Math.floor(Date.now()/900000)*900000;
+          for(const [id,value,unit] of result.samples)sample.run(result.origin,id,at,value,unit);
+        }
+        const data=source==='apple'||ha?result.snapshot:result;
         ensure(data&&typeof data==='object'&&!Array.isArray(data));
         for(const [d,metrics] of Object.entries(data)){
           validate(d,metrics);
@@ -47,7 +59,7 @@ export function tables(db){
           count++;
         }
       }
-      mark(source,{...meta,rows:count,fingerprint:source==='apple'?result.fingerprint||info(source).fingerprint:undefined});
+      mark(source,{...meta,rows:source==='home'?(result.discovered??count):count,fingerprint:source==='apple'?result.fingerprint||info(source).fingerprint:undefined});
       db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
   }
@@ -86,5 +98,9 @@ export function tables(db){
     put.run('phone',d,JSON.stringify(metrics));
     return metrics;
   }
-  return {ingest,mark,info,daily,annual,context,phone};
+  function resetCalendar(today){
+    db.prepare("DELETE FROM collected WHERE source='calendar' AND day>=?").run(today);
+    mark('calendar',{});
+  }
+  return {resetCalendar,homeHistory,pruneHome,ingest,mark,info,daily,annual,context,phone};
 }

@@ -10,7 +10,7 @@ import {open,config,check,local,day} from './store.js';
 export function api(store,key,sync=collector(store.storage),mode='standard') {
   const ui=dashboard(store,sync,mode);
   const expected=Buffer.from('Bearer '+key);
-  return http.createServer(async(req,res)=>{
+  const server=http.createServer(async(req,res)=>{
     res.setHeader('content-type','application/json; charset=utf-8');
     res.setHeader('cache-control','no-store');
     function send(data,status=200) {res.writeHead(status); res.end(JSON.stringify(data));}
@@ -19,7 +19,7 @@ export function api(store,key,sync=collector(store.storage),mode='standard') {
       const path=url.pathname;
       if(req.method==='GET' && path==='/health') return send({ok:true,service:'atlas-seasons'});
       if(mode==='demo'){
-        const allowed=req.method==='GET'?['/','/style.css','/art.js','/app.js','/ui/overview']:['/v1/context','/v1/checkin'];
+        const allowed=req.method==='GET'?['/','/style.css','/art.js','/app.js','/home.js','/agenda.js','/ui/overview']:['/v1/context','/v1/checkin'];
         check(allowed.includes(path),'Deze functie is uitgeschakeld in de demo',403);
       }
       if(await ui.handle(req,res,path,url,send))return;
@@ -61,6 +61,8 @@ export function api(store,key,sync=collector(store.storage),mode='standard') {
       send({error:e.status?e.message:'Interne fout'},e.status??500);
     }
   });
+  server.on('close',ui.close);
+  return server;
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
@@ -88,7 +90,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     process.exitCode=1;
   });
   server.listen(port,localRun?'127.0.0.1':process.env.HOST||'127.0.0.1',()=>{
-    console.log('Atlas Seasons v0.4.1 klaar');
+    console.log('Atlas Seasons v0.5.0 klaar');
     if(localRun){
       console.log('Lokaal op http://127.0.0.1:'+server.address().port+' | Eigen database, los van ZimaOS.');
       issueCode();

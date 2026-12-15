@@ -151,3 +151,20 @@ header{margin-bottom:19px}h3{font-size:17px}
 .bars i b{width:100%;border-radius:6px;background:linear-gradient(#c0b3ff,#7859db)}
 .bars span{color:var(--text);font-weight:600}
 #result{overflow-wrap:anywhere}
+.modulebar{margin-bottom:18px}
+.haTitle,.haRow{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.haTitle h3{margin:0}
+.haFilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:18px 0}
+.haFilters input,.haFilters select{margin:0;min-width:0}
+.haRow{text-align:left;padding:15px 0;width:100%;border-top:1px solid var(--edge);font-size:14px;overflow-wrap:anywhere}
+.haRow:hover b,.haRow strong{color:var(--lav)}
+.haRow strong{text-align:right;max-width:38%;font-weight:550}
+.haRow sub{line-height:1.55}
+.haDetail,.haDetail .line,dialog h2{overflow-wrap:anywhere;min-width:0}
+.haDetail .soft{margin:10px 6px 0 0}
+#haMap select{min-width:0;max-width:100%}
+@media(max-width:520px){.haFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.haFilters input{grid-column:span 2}.haRow{font-size:13px}}
+.subscription{border-top:1px solid var(--edge);margin-top:20px;padding:12px 0;overflow-wrap:anywhere}
+.subscription h4{margin:10px 0 0}
+#cal-google label,.haDetail b{overflow-wrap:anywhere}
+dialog form .actions{flex-wrap:wrap}

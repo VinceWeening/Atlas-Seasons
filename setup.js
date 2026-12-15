@@ -53,7 +53,7 @@ try{
   const active=k==='google'?config.calendar.enabled||config.gmail.enabled:target.enabled;
   if(active){
     for(const [field,old] of Object.entries(target)){
-      if(field==='enabled')continue;
+      if(field==='feeds'||field==='enabled'||k==='home'&&['history','excluded','entities'].includes(field))continue;
       if(typeof old==='boolean'){target[field]=await toggle(field,old);continue;}
       const val=await ask(field+(old?' [Enter = behouden]':'')+(field==='entities'?' JSON, bv. {"steps":"sensor.steps"}':''));
       if(val)target[field]=field==='entities'?JSON.parse(val):['latitude','longitude'].includes(field)?Number(val):val;

@@ -88,7 +88,7 @@ test('mocked training, library, sensors, music and calendar',async t=>{
     if(p.endsWith('/workouts'))return Response.json({page_count:1,workouts:[{id:'a',start_time:d,end_time:d+'T01:00Z',exercises:[{sets:[{weight_kg:50,reps:5}]}]}]});
     if(p.endsWith('recently-played'))return Response.json({items:[{played_at:d}]});
     if(p.endsWith('events'))return Response.json([{created_at:d,id:'1234',type:'PushEvent'}]);
-    if(p.endsWith('sensor.steps'))return Response.json({state:'1234'});
+    if(p.endsWith('/states'))return Response.json([{entity_id:'sensor.steps',state:'1234'}]);
     if(p.endsWith('statistics'))return Response.json({images:1,videos:3});
     if(p.endsWith('Items'))return Response.json({TotalRecordCount:5});
     if(p.endsWith('forecast'))return Response.json({daily:{time:[d],temperature_2m_max:[12],precipitation_sum:[1]}});
@@ -144,13 +144,14 @@ test('Gmail retries broken JSON without treating errors as zero and authenticate
   global.fetch=async()=>new Response('broken');
   await assert.rejects(providers.gmail(c,'2025-01-02'),/gmail_response/);
 });
-test('Home Assistant distinguishes missing token from missing mapping',async t=>{
+test('Home Assistant distinguishes missing token and accepts discovery without mapping',async t=>{
   const c=structuredClone(defaults);
   await assert.rejects(providers.home(c,'2025-01-01'),/home_token/);
   c.home={url:'http://local',token:'test',entities:{}};
-  await assert.rejects(providers.home(c,'2025-01-01'),/home_entities/);
+
   const real=global.fetch;t.after(()=>{global.fetch=real;});
   global.fetch=async()=>Response.json([{entity_id:'sensor.steps',state:'12'},{entity_id:'light.room'}]);
+  assert.equal((await providers.home(c,'2025-01-01')).discovered,2);
   const {sensorIds}=await import('./collect/providers.js');
   assert.deepEqual(await sensorIds(c.home),['sensor.steps']);
 });

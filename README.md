@@ -1,6 +1,26 @@
-# Atlas Seasons · 0.4.1
+# Atlas Seasons · 0.5.0
 
 Persoonlijk dagdashboard voor één gebruiker met routines, seizoensstatistieken en optionele datakoppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
+
+## ZimaOS en bestaande gegevens
+
+Voer na een Git-update op de laptop `node zima.js gebruiker@server` uit. De starter werkt ondersteunde versies 0.3.0 t/m 0.4.1 eenmalig bij, bewaart de oude map als back-up en opent een SSH-tunnel. Gebruik http://127.0.0.1:8794 zolang deze terminal open is.
+
+### Home Assistant
+
+Ga naar Koppelingen → Home Assistant. Zet de koppeling aan, gebruik het basisadres zonder /api en een eigen langlevend token en kies **Opslaan en testen**. Een bestaand token kun je behouden door het veld leeg te laten. Kies bij een bestaande koppeling **Verbinding** om de gegevens te wijzigen. Het overzicht gebruikt leesverzoeken. Beperk de rechten van het Home Assistant-account waar mogelijk.
+
+- Het overzicht bevat entiteiten met een toegankelijke toestand. Een WebSocket brengt wijzigingen binnen, de pagina ververst elke drie seconden. Als dit niet lukt gebruikt Atlas periodiek REST. Ruimte en apparaat zijn afhankelijk van de beschikbare registers. Vernieuwen haalt ook nieuwe registergegevens op.
+- **Historie beheren** bewaart na toestemming getallen en een aantal aan/uit-statussen per categorie, ook van latere toevoegingen. De lokale database bewaart één meetpunt per kwartier, maximaal 30 dagen bij actieve opschoning. Back-ups hebben hun eigen levensduur. Uitsluiten stopt nieuwe opslag per entiteit. Camera’s krijgen geen categoriehistorie. Grafieken kunnen op verzoek de laatste 24 uur uit Home Assistant tonen.
+- **Dagdashboard** behoudt de handmatige koppeling voor je eigen stappen, slaap en andere dagwaarden. Deze selectie blijft als dagstatistiek in Wrapped bewaard. Een adreswijziging wist de selectie en categorievoorkeuren.
+
+### Agenda’s en abonnementen
+
+Open Koppelingen → Agenda’s en abonnementen. Google-agenda’s kiezen vraagt de extra Google-toestemming calendar.calendarlist.readonly. Verbind zo nodig Google opnieuw met Agenda actief. Agenda’s die je selecteert bepalen samen je bezette tijd. Gmail behoudt zijn eigen keuze.
+
+Voeg maximaal 12 webcal- of HTTPS-links toe. Alleen HTTPS op de standaardpoort met een publiek bereikbaar IPv4-adres, maximaal 4 MB per kalender. De geheime URL staat in data/sources.json en dus ook in back-ups. Alleen bekijken haalt de kalender op verzoek op. **Meetellen** activeert automatisch verversen met de andere planningsbronnen. Bij een onbereikbare planningsbron mislukt de gecombineerde synchronisatie. Controleer dan de betrokken kalender en schakel meetellen zo nodig uit.
+
+De tijdlijn toont maximaal 50 afspraken per abonnement binnen 15 dagen zonder titels. Dagtellingen combineren overlappende tijdvakken. Vrije afspraken en hele dagen uit abonnementen blokkeren geen tijd. Zwevende tijden gebruiken standaard Europe/Amsterdam. De meegeleverde parser is [ical.js 2.2.1](https://github.com/kewisch/ical.js/tree/v2.2.1), ongewijzigd uit het npm-pakket onder [MPL 2.0](collect/ICAL-LICENSE).
 
 ## Lokaal bekijken
 
@@ -40,7 +60,7 @@ Houd de SSH-sessie open en open op je laptop http://127.0.0.1:8791. Controleer i
 - Bij Challenges kun je voltooien, accepteren, overslaan of uitstellen. Uitstellen registreert een keuze zonder een afspraak te verplaatsen.
 - Statistieken en Profiel gebruiken het kalenderjaar van de geselecteerde dag. In Statistieken kun je per week wisselen tussen stappen, slaap, Body Battery en agenda. Gemiddelden slaan ontbrekende waarden over. Instellingen bewaren naam en kaartvoorkeur in de browser.
 - Koppelingen toont per dienst de laatste synchronisatie en fouten. Leeggelaten sleutels blijven bewaard. Na een adreswijziging is een nieuwe sleutel verplicht. Zet de dienst aan en kies **Opslaan en testen**. Dit bewaart de instellingen ook als de test mislukt. **Test opgeslagen gegevens** gebruikt de laatst opgeslagen waarden. Uitschakelen bewaart de configuratie.
-- Voor Google, Spotify en Strava gebruik je Verbinden. Verleen toestemming bij de dienst en plak uitsluitend in de app de volledige lokale terugkeer-URL. De bestaande configuratie blijft tot afronding actief. Voor Home Assistant eerst adres en token opslaan, dan Sensoren zoeken. De XML- en JSON-import blijven bestandsgestuurd.
+- Voor Google, Spotify en Strava gebruik je Verbinden. Verleen toestemming bij de dienst en plak uitsluitend in de app de volledige lokale terugkeer-URL. De bestaande configuratie blijft tot afronding actief. Voor Home Assistant volstaan het basisadres en een toegangstoken. De XML- en JSON-import blijven bestandsgestuurd.
 - Zie [SOURCES.md](SOURCES.md) voor de vereisten per bron. Sleutels en OAuth-gegevens blijven als bestanden in data staan, ook in lokale back-ups. Houd deze mappen privé.
 
 ## Upgrade vanaf een draaiende 0.2 of 0.3

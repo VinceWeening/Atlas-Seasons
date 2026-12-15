@@ -50,7 +50,7 @@ async function api(path,body){
   return data;
 }
 function login(){
-  modal.close();state=null;config=null;
+  page='home';inventoryData=null;modal.close();state=null;config=null;
   const helpText=localMode?'De code staat in het terminalvenster op deze pc. Druk daar op Enter voor een nieuwe code.':mode==='zima'?'Voer op de ZimaOS-host uit <code>sudo docker exec atlas-seasons node pair.js</code>':'Open een tweede terminal in dezelfde projectmap met dezelfde DATA_DIR en voer <code>node pair.js</code> uit.';
   root.innerHTML='<main class="login"><div class="signin">'+art+'<div class="brand">'+logo+'Atlas <em>Seasons</em></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas '+icon('right')+'</button><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details></form></div></main>';
 }
@@ -66,10 +66,12 @@ function render(){
   const nav=Object.keys(tabs).map(k=>btn('page:'+k,icon(k)+'<span>'+tabs[k]+'</span>'+(k==='link'&&errors?'<b>'+errors+'</b>':''),'nav '+(page===k?'selected':''),tabs[k])).join('');
   const stamp=date(d.day,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   root.innerHTML='<aside><div class="brand">'+logo+'Atlas <em>Seasons</em></div><div class="season"><i></i>SEIZOEN '+y.year+'</div><nav>'+nav+'</nav><div class="asideend">'+btn('page:user','<div class="avatar">'+esc(display().slice(0,1).toUpperCase())+'</div><div>'+esc(display())+'<sub>Level '+y.level+'</sub></div>','account')+(demo?'':small('logout','logout','Afmelden'))+'</div></aside>'+
-  '<main>'+(demo?'<div class="notice">Demo · Fictieve gegevens · Wijzigingen in je dag verdwijnen bij herstart</div>':localMode?'<div class="notice">Lokaal · Gegevens op deze pc</div>':'')+'<header><div><div class="kicker">'+stamp+'</div><h1>'+tabs[page]+'</h1></div><div class="actions">'+
+  '<main>'+(demo?'<div class="notice">Demo · Fictieve gegevens · Wijzigingen in je dag verdwijnen bij herstart</div>':localMode?'<div class="notice">Lokaal · Gegevens op deze pc</div>':'')+'<header><div><div class="kicker">'+stamp+'</div><h1>'+({house:'Home Assistant',agendas:'Agenda’s'}[page]||tabs[page])+'</h1></div><div class="actions">'+
   (['home','quest','chart'].includes(page)?'<div class="calendar">'+small('shift:-1','left','Vorige dag')+btn('date',icon('calendar')+(d.day===state.now?'Vandaag':date(d.day,{day:'numeric',month:'short'})))+small('shift:1','right','Volgende dag')+'</div>':'')+
   (page==='home'?btn('checkin',icon('plus')+'<span>Check-in</span>','primary','Check-in'):page==='link'&&!demo?btn('sync',icon('sync')+'<span>Vernieuwen</span>','primary','Vernieuwen'):'')+'</div></header>'+
-  ({home:homePage,chart:stats,quest:quests,user:profile,gear:prefs,link:connections}[page])()+'</main>';
+  ({home:homePage,chart:stats,quest:quests,user:profile,gear:prefs,link:connections,house:housePage,agendas:agendaPage}[page])()+'</main>';
+  if(page==='house')inventoryLoad();
+  if(page==='agendas')agendaLoad();
 }
 function hero(force=false){
   const y=state.year;
@@ -141,14 +143,15 @@ function prefs(){
 }
 const fields={
  google:'clientId clientSecret ids',strava:'clientId clientSecret includePrivate',spotify:'clientId',hevy:'key',github:'user token',
- home:'url token entities',jellyfin:'url key userId',immich:'url key',weather:'latitude longitude',system:'',apple:'source',manual:''
+ home:'url token',jellyfin:'url key userId',immich:'url key',weather:'latitude longitude',system:'',apple:'source',manual:''
 };
 const labels={user:'Gebruikersnaam',token:'Toegangstoken',userId:'Gebruikers-ID',url:'Serveradres incl. poort',key:'API-sleutel',source:'Bronnaam (optioneel)',ids:'Agenda-ID’s, gescheiden door komma’s',clientId:'Client-ID',clientSecret:'Client secret',includePrivate:'Privéactiviteiten opnemen',latitude:'Breedtegraad',longitude:'Lengtegraad',entities:'Sensoren als JSON'};
 const links={google:'https://console.cloud.google.com/auth/clients',hevy:'https://developers.hevy.com/api-key',spotify:'https://developer.spotify.com/dashboard',strava:'https://www.strava.com/settings/api',github:'https://github.com/settings/personal-access-tokens/new',apple:'https://support.apple.com/nl-nl/guide/iphone/iph5ede58c3d/ios'};
-const help={google:'Gebruik een desktopclient. Atlas bewaart bezette minuten en aantallen e-mails.',home:'Sla het adres en token op. Open daarna deze kaart opnieuw om sensoren te zoeken.',hevy:'Voer de API-sleutel van je Hevy Pro-account in.',spotify:'Gebruik als redirect URI http://127.0.0.1:53682/callback',strava:'Gebruik callbackdomein 127.0.0.1.',manual:'Plaats dagtotalen als data/daily.json op de server.',system:'Meet vrije en totale schijfruimte op het datavolume.',apple:'Plaats de uitgepakte export als data/export.xml op de server. Deze import werkt niet automatisch vanaf je iPhone.',github:'Voor openbare activiteit volstaat een gebruikersnaam.',immich:'Gebruik het serveradres zonder /api en een sleutel met statistiekrechten.',jellyfin:'Kopieer de gebruikers-ID uit de gebruikerspagina van Jellyfin.',weather:'Gebruik de coördinaten van je stad. Open-Meteo ontvangt deze locatie.'};
+const help={google:'Gebruik een desktopclient. Atlas bewaart bezette minuten en aantallen e-mails.',home:'Gebruik het basisadres zonder /api en je token. Atlas ontdekt de entiteiten automatisch. Historie zet je per categorie aan.',hevy:'Voer de API-sleutel van je Hevy Pro-account in.',spotify:'Gebruik als redirect URI http://127.0.0.1:53682/callback',strava:'Gebruik callbackdomein 127.0.0.1.',manual:'Plaats dagtotalen als data/daily.json op de server.',system:'Meet vrije en totale schijfruimte op het datavolume.',apple:'Plaats de uitgepakte export als data/export.xml op de server. Deze import werkt niet automatisch vanaf je iPhone.',github:'Voor openbare activiteit volstaat een gebruikersnaam.',immich:'Gebruik het serveradres zonder /api en een sleutel met statistiekrechten.',jellyfin:'Kopieer de gebruikers-ID uit de gebruikerspagina van Jellyfin.',weather:'Gebruik de coördinaten van je stad. Open-Meteo ontvangt deze locatie.'};
 function connections(){
   const s=state.status.sources;
-  return '<p>'+(demo?'Voorbeeldbronnen. Start Atlas-lokaal.cmd om echte accounts te koppelen.':localMode?'Koppelingen en sleutels worden op deze pc opgeslagen. Ze worden niet naar ZimaOS gekopieerd.':'Beheer je gegevensbronnen. Sleutels blijven op deze server.')+'</p><div class="columns">'+Object.entries(s).map(([k,v])=>{
+  const shortcuts=demo?'':'<div class="switches modulebar">'+btn('page:agendas',icon('calendar')+' Agenda’s en abonnementen','primary')+btn(s.home?.enabled?'page:house':'source:home',icon('home')+' Home Assistant','soft')+'</div>';
+  return shortcuts+'<p>'+(demo?'Voorbeeldbronnen. Start Atlas-lokaal.cmd om echte accounts te koppelen.':localMode?'Koppelingen en sleutels worden op deze pc opgeslagen. Ze worden niet naar ZimaOS gekopieerd.':'Beheer je gegevensbronnen. Sleutels blijven op deze server.')+'</p><div class="columns">'+Object.entries(s).map(([k,v])=>{
     const status=demo?'Voorbeeld':!v.enabled?'Uit':v.error?'Controle nodig':v.success?'Verbonden':'In afwachting';
     const detail=demo?'Geen verbinding met je account':v.enabled?(v.error|| (v.success?'Laatste sync · '+new Date(v.success).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'}):'Nog niet opgehaald')):'Instellen';
     return btn('source:'+k,'<div class="tile tint'+Object.keys(s).indexOf(k)%4+'">'+esc(names[k]?.slice(0,1))+'</div><div><b>'+esc(names[k]||k)+'</b><sub>'+esc(detail)+'</sub></div><span class="tag '+(!v.enabled?'':v.error?'error':v.success?'good':'')+'">'+status+'</span>'+icon('right'),'panel source');
@@ -169,7 +172,7 @@ async function source(k){
   let href=links[k];
   if(loc[k]&&/^https?:\/\//i.test(o.url))href=o.url.replace(/\/$/,'')+loc[k];
   if(href)html+='<a rel="noopener noreferrer" target="_blank" href="'+esc(href)+'">Open '+esc(names[k]||'Google Cloud')+' ↗</a>';
-  html+='<form id="source" data-name="'+k+'">'+(k==='google'?toggle('calendar','Agenda',config.calendar.enabled)+toggle('gmail','Gmail',config.gmail.enabled):toggle('enabled','Ingeschakeld',o.enabled));
+  html+='<form id="source" data-name="'+k+'">'+(k==='google'?toggle('calendar','Agenda',config.calendar.enabled)+toggle('gmail','Gmail',config.gmail.enabled):toggle('enabled','Ingeschakeld',o.enabled||(k==='home'&&!o.token)));
   for(const field of fields[k].split(' ').filter(Boolean)){
     const secret=['key','token','clientSecret'].includes(field);
     if(field==='includePrivate'){html+=toggle(field,labels[field],o[field]);continue;}
@@ -179,7 +182,7 @@ async function source(k){
     else html+='<input name="'+field+'" autocomplete="off" type="'+(secret?'password':'text')+'" placeholder="'+(secret&&v?'Leeg laten om te behouden':'')+'" value="'+esc(secret?'':v)+'">';
     html+='</label>';
   }
-  if(k==='home'&&o.token)html+=btn('sensors','Sensoren zoeken','soft')+'<div id="sensors"></div>';
+  if(k==='home'&&o.enabled)html+=btn('page:house','Apparaten en entiteiten','soft');
   if(oauth)html+='<p>Bij nieuwe clientgegevens of andere rechten kies je Verbinden. Alleen opslaan behoudt bestaande toestemming.</p>';
   html+='<div class="actions"><button class="primary" value="save">Opslaan</button>'+(oauth?'<button value="connect" class="soft">Verbinden</button>':'<button value="verify" class="soft">Opslaan en testen</button>')+btn('test:'+k,'Test opgeslagen gegevens','soft')+'</div><p id="result"></p></form>';
   show(names[k]||'Google',html);
@@ -189,10 +192,12 @@ function input(name,label,value,max){
 }
 async function action(a){
   const [cmd,arg]=a.split(':'),d=state?.daily;
+  if(cmd.startsWith('ha-'))return haAction(cmd,arg);
+  if(cmd.startsWith('cal-'))return agendaAction(cmd,arg);
   switch(cmd){
     case 'trend':trend=arg;render();return;
     case 'close':modal.close();return;
-    case 'page':page=arg;modal.close();render();window.scrollTo(0,0);return;
+    case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);return;
     case 'logout':await api('/ui/logout',{});sessionStorage.removeItem('atlas');page='home';chosen='';login();return;
     case 'fold':set('card',card()==='open'?'compact':'open');render();return;
     case 'date':show('Kies een dag','<form id="date"><input type="date" name="date" required min="2000-01-03" max="2099-12-27" value="'+d.day+'"><button class="primary">Bekijken</button> '+btn('pick:'+state.now,'Vandaag','soft')+'</form>');return;
@@ -215,15 +220,9 @@ async function action(a){
       const el=$('#result');el.textContent='Opgeslagen instellingen testen…';
       const status=await api('/ui/test',{name:arg});
       el.textContent=(arg==='google'?['calendar','gmail']:[arg]).map(k=>{
-        const s=status.sources[k];const tip={'HTTP 401':'Controleer je sleutel of token.','HTTP 403':'Controleer de toegangsrechten.','HTTP 429':'Wacht met opnieuw testen.','home_entities':'Kies eerst sensoren via Sensoren zoeken.','home_mapping':'Controleer de sensor-ID’s en waarden.','network_or_storage':'Controleer het adres en de bereikbaarheid vanaf deze machine.','consent':'Kies Verbinden en geef opnieuw toestemming.'}[s.error];
+        const s=status.sources[k];const tip={'HTTP 401':'Controleer je sleutel of token.','HTTP 403':'Controleer de toegangsrechten.','HTTP 429':'Wacht met opnieuw testen.','home_mapping':'Controleer de sensor-ID’s en waarden.','network_or_storage':'Controleer het adres en de bereikbaarheid vanaf deze machine.','consent':'Kies Verbinden en geef opnieuw toestemming.'}[s.error];
         return names[k]+' · '+(!s.enabled?'Uitgeschakeld. Zet Ingeschakeld aan en sla op.':s.error?s.error+' '+(tip||'Controleer de instellingen.'):s.success?'Gelukt · '+num(s.rows??0)+(s.rows===1?' gegevensregel':' gegevensregels'):'Nog niet getest');
       }).join(' / ');await load();return;
-    }
-    case 'sensors':{
-      const {ids}=await api('/ui/sensors');
-      const el=$('#sensors');
-      const map=JSON.parse($('textarea').value);
-      el.innerHTML='<p>Kies dagtotalen, slaap in minuten. Alleen numerieke sensoren worden verwerkt.</p>'+['steps','bodyBattery','sleepMinutes','restingBpm','hrvMs','stress'].map(k=>'<label>'+k+'<select data-sensor="'+k+'"><option value="">Geen</option>'+ids.map(id=>'<option '+(map[k]===id?'selected':'')+'>'+esc(id)+'</option>').join('')+'</select></label>').join('');return;
     }
   }
 }
@@ -231,10 +230,6 @@ function error(e){
   if(modal.open)$('#modal .warning').textContent=e.message;
   else toast(e.message);
 }
-document.addEventListener('change',ev=>{
-  const k=ev.target.dataset.sensor;if(!k)return;
-  try{const a=$('textarea'),m=JSON.parse(a.value);if(ev.target.value)m[k]=ev.target.value;else delete m[k];a.value=JSON.stringify(m,null,2);}catch{toast('Controleer de JSON van je sensoren');}
-});
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;
   ev.preventDefault();b.disabled=true;
@@ -244,6 +239,8 @@ document.addEventListener('submit',async ev=>{
   ev.preventDefault();const f=ev.target,fd=new FormData(f),obj=Object.fromEntries(fd);
   const submit=ev.submitter;if(submit)submit.disabled=true;
   try{
+    if(['haMap','haPolicy'].includes(f.id))return await haSubmit(f.id,fd);
+    if(f.id.startsWith('cal-'))return await agendaSubmit(f.id,fd);
     if(f.id==='pair'){sessionStorage.atlas=(await api('/ui/pair',obj)).id;await load();return;}
     if(f.id==='prefs'){set('name',obj.name.trim());set('card',obj.card);render();toast('Opgeslagen');return;}
     if(f.id==='date'){chosen=obj.date;modal.close();await load();return;}
@@ -251,16 +248,19 @@ document.addEventListener('submit',async ev=>{
     if(f.id==='source'){
       const name=f.dataset.name,values={};
       for(const field of Object.keys(config[name])){
+        if(name==='home'&&['entities','history','excluded'].includes(field))continue;
         const v=obj[field];
         if(typeof config[name][field]==='boolean'&&!['token','clientSecret','key'].includes(field))values[field]=fd.has(field);
         else if(field==='entities')values[field]=JSON.parse(v);
         else if(['latitude','longitude'].includes(field)){if(!v.trim())throw Error('Vul de coördinaten in');values[field]=Number(v.replace(',','.'));}
         else if(v!==undefined)values[field]=v.trim();
       }
+      if(name==='home'){inventoryData=null;if(page==='house')page='link';}
       const result=await api('/ui/source',{name,values,connect:submit?.value==='connect',calendar:fd.has('calendar'),gmail:fd.has('gmail'),ids:obj.ids?.split(',').map(s=>s.trim())});
       if(submit?.value==='verify'){
         await source(name);
         await action('test:'+name);
+        if(name==='home'&&state.status.sources.home.enabled&&!state.status.sources.home.error)await action('page:house');
         return;
       }
       if(result.url){

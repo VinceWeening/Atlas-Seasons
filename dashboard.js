@@ -1,10 +1,12 @@
 import {readFileSync} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import {settings,read,save,authorize,defaults} from './collect/settings.js';
+import {agendaInfo,editAgenda,googleList,feeds,readFeed} from './collect/agenda.js';
+import {inventory,categories,entityId,originKey,pastDay,selected} from './collect/home.js';
 import {sensorIds} from './collect/providers.js';
 import {check,local,day} from './store.js';
 
-const files=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/art.js','art.js']]);
+const files=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/home.js','home.js'],['/agenda.js','agenda.js'],['/art.js','art.js']]);
 const types={html:'text/html',css:'text/css',js:'text/javascript'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
@@ -19,6 +21,10 @@ function edited(name,input){
   for(const [k,v] of Object.entries(input)){
     check(Object.hasOwn(defaults[name],k),'Onbekend veld');
     if(secret.has(k)&&v==='')continue;
+    if(name==='home'&&['history','excluded'].includes(k)){
+      check(Array.isArray(v)&&v.every(item=>typeof item==='string'&&(k==='history'?categories.includes(item)&&item!=='Camera’s':entityId.test(item))),'Ongeldige selectie');
+      next[k]=[...new Set(v)];continue;
+    }
     if(k==='ids')check(Array.isArray(v)&&v.length>0&&v.length<=50&&v.every(s=>typeof s==='string'&&s.trim()),'Controleer de agenda-ID’s');
     else if(k==='entities')check(v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([field,id])=>/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(field)&&/^sensor\.[a-z0-9_]+$/.test(id)),'Controleer je sensor-ID’s');
     else if(k==='latitude'||k==='longitude')check(Number.isFinite(v)&&Math.abs(v)<=(k==='latitude'?90:180),'Ongeldige coördinaten');
@@ -30,6 +36,7 @@ function edited(name,input){
     check(u&&['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!u.search&&!u.hash,'Geef een geldig serveradres op');
     if(next.url!==old.url)check((input.key||input.token)?.trim(),'Vul bij een ander adres je sleutel opnieuw in');
   }
+  if(name==='home'&&next.url!==old.url){next.history=[];next.excluded=[];next.entities={};}
   if(next.enabled){
     for(const k of ['url','key','user','userId','clientId','clientSecret'])
       if(k in next)check(next[k],'Vul '+k+' in');
@@ -40,6 +47,7 @@ function edited(name,input){
   return c;
 }
 export function dashboard(store,sync,mode){
+  const hub=inventory();
   const sessions=new Map(),pending=new Map();
   function valid(token){
     for(const [k,end] of sessions)if(end<Date.now())sessions.delete(k);
@@ -84,7 +92,47 @@ export function dashboard(store,sync,mode){
       });
       daily.overrides=store.manual(d);send({now,daily,days,year:store.wrapped(d.slice(0,4)),status:sync.status()});return true;
     }
+    if(route==='GET agendas'){send(agendaInfo(settings()));return true;}
+    if(route==='GET google-list'){
+      try{send({items:await googleList(settings())});}
+      catch{check(false,'Verbind Google opnieuw met Agenda ingeschakeld om de lijst te lezen. Bestaande keuzes blijven behouden.',502);}
+      return true;
+    }
+    if(route==='GET feed'){
+      const feed=feeds(settings()).find(f=>f.id===url.searchParams.get('id'));
+      check(feed,'Onbekende agenda');
+      try{send({events:(await readFeed(feed.url,Date.now(),Date.now()+15*86400000)).slice(0,50)});}
+      catch{check(false,'Abonnement kon niet worden geladen.',502);}
+      return true;
+    }
+    if(route==='POST agenda'){
+      let info;
+      try{info=await editAgenda(b);}
+      catch{check(false,'Controleer je keuze of de unieke, publiek bereikbare HTTPS- of webcal-link (maximaal 12 abonnementen van 4 MB).');}
+      store.storage.resetCalendar(local()[0]);
+      if(!sync.status().active)sync.sync(true,['calendar']).catch(()=>{});
+      send(info);return true;
+    }
     if(route==='GET settings'){send(visible());return true;}
+    if(route==='GET home'||route==='GET home-history'){
+      const c=settings().home;
+      check(c.enabled,'Schakel Home Assistant in en sla het adres en token op.');
+      let data;
+      try{data=await hub.view(c,url.searchParams.has('refresh'));}
+      catch(e){check(false,e.message==='HTTP 401'?'Home Assistant weigert het token.':'Controleer of Atlas het Home Assistant-adres kan bereiken.',502);}
+      if(route==='GET home'){
+        if(String(data.rev)===url.searchParams.get('rev'))send({unchanged:true});
+        else send({...data,categories:categories.filter(g=>g!=='Camera’s'),history:c.history,excluded:c.excluded,entities:c.entities});
+      }else{
+        const item=data.items.find(x=>x.id===url.searchParams.get('id'));
+        check(item&&selected(c,item),'Geef eerst toestemming voor deze categorie.',403);
+        if(url.searchParams.get('ha')==='1'){
+          try{send({points:await pastDay(c,item)});}
+          catch{check(false,'Home Assistant kon de historie niet leveren. Controleer Recorder en je rechten.',502);}
+        }else send({points:store.storage.homeHistory(originKey(c),item.id).filter(p=>p.unit===item.unit)});
+      }
+      return true;
+    }
     if(route==='GET sensors'){
       try{send({ids:await sensorIds(settings().home)});}catch{check(false,'Controleer je Home Assistant-adres en token.');}
       return true;
@@ -102,13 +150,16 @@ export function dashboard(store,sync,mode){
         pending.set(token,{flow,c,name:b.name,until:Date.now()+600000});
         send({url:flow.url});return true;
       }
-      save('sources',c);send({ok:true});return true;
+      save('sources',c);
+      if(b.name==='home')hub.reset();
+      send({ok:true});return true;
     }
     if(route==='POST callback'){
       const item=pending.get(token);check(item,'Start opnieuw met verbinden');
       pending.delete(token);
       try{await item.flow.finish(b.url);}catch{check(false,'Koppelen mislukt. Controleer de volledige terugkeer-URL en probeer opnieuw.');}
       const c=settings();
+      if(item.name==='google')item.c.calendar.feeds=feeds(c);
       for(const k of item.name==='google'?['google','calendar','gmail']:[item.name])c[k]=item.c[k];
       save('sources',c);send({ok:true});return true;
     }
@@ -120,5 +171,5 @@ export function dashboard(store,sync,mode){
     }
     check(false,'Onbekende route',404);
   }
-  return {handle,valid};
+  return {handle,valid,close:hub.reset};
 }

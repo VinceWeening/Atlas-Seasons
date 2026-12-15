@@ -1,3 +1,6 @@
+import {feeds,readFeed} from './agenda.js';
+import {home,homeHeaders} from './home.js';
+export {homeHeaders};
 import {statfsSync} from 'node:fs';
 import {bearer,dir,ensure,get} from './settings.js';
 import {imports} from './import.js';
@@ -30,17 +33,24 @@ function base(v){
 }
 const auth=token=>({authorization:'Bearer '+token});
 async function google(c){return auth(await bearer('google',c));}
-export async function calendar(c,today){
+export async function calendar(c,today,last,loadFeed=readFeed){
   const days=dates(shift(today,-1),16);
-  const ids=c.calendar.ids;
-  ensure(Array.isArray(ids)&&ids.length&&ids.length<=50,'config');
-  const data=await get('https://www.googleapis.com/calendar/v3/freeBusy',{
-    method:'POST',headers:{...await google(c),'content-type':'application/json'},
-    body:JSON.stringify({timeMin:new Date(midnight(days[0])).toISOString(),
-      timeMax:new Date(midnight(shift(today,15))).toISOString(),timeZone:zone,items:ids.map(id=>({id}))})});
-  const calendars=Object.values(data.calendars);
-  ensure(calendars.length===new Set(ids).size && calendars.every(x=>!x.errors?.length && Array.isArray(x.busy)),'calendar');
-  const blocks=calendars.flatMap(x=>x.busy.map(e=>[Date.parse(e.start),Date.parse(e.end)]));
+  const blocks=[];
+  if(c.calendar.enabled){
+    const ids=c.calendar.ids;
+    ensure(Array.isArray(ids)&&ids.length&&ids.length<=50,'config');
+    const data=await get('https://www.googleapis.com/calendar/v3/freeBusy',{
+      method:'POST',headers:{...await google(c),'content-type':'application/json'},
+      body:JSON.stringify({timeMin:new Date(midnight(days[0])).toISOString(),
+        timeMax:new Date(midnight(shift(today,15))).toISOString(),timeZone:zone,items:ids.map(id=>({id}))})});
+    const calendars=Object.values(data.calendars);
+    ensure(calendars.length===new Set(ids).size && calendars.every(x=>!x.errors?.length && Array.isArray(x.busy)),'calendar');
+    for(const entry of calendars)for(const e of entry.busy)blocks.push([Date.parse(e.start),Date.parse(e.end)]);
+  }
+  for(const feed of feeds(c).filter(f=>f.busy)){
+    const events=await loadFeed(feed.url,midnight(days[0]),midnight(shift(today,15)));
+    for(const e of events)if(!e.allDay&&!e.free&&e.end>e.start)blocks.push([e.start,e.end]);
+  }
   return Object.fromEntries(days.map(d=>[d,{busyMinutes:busy(midnight(d),midnight(shift(d,1)),blocks)}]));
 }
 async function mailCount(headers,q){
@@ -141,29 +151,11 @@ async function github(c,today){
   }
   return {events};
 }
-export function homeHeaders(c){
-  ensure(typeof c.token==='string'&&c.token.trim(),'home_token');
-  ensure(typeof c.url==='string'&&/^https?:\/\//i.test(c.url),'home_url');
-  return {url:base(c.url)+'/api/states',headers:auth(c.token.trim())};
-}
 export async function sensorIds(c){
   const {url,headers}=homeHeaders(c);
   const items=await get(url,{headers});
   ensure(Array.isArray(items));
   return items.filter(x=>/^sensor\.[a-z0-9_]+$/.test(x.entity_id)).map(x=>x.entity_id).sort();
-}
-async function home(c,today){
-  const {entities}=c.home;
-  const {url,headers}=homeHeaders(c.home);
-  ensure(entities&&typeof entities==='object'&&!Array.isArray(entities)&&Object.keys(entities).length,'home_entities');
-  const out={};
-  for(const [metric,id] of Object.entries(entities)){
-    ensure(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(metric)&&/^sensor\.[a-zA-Z0-9_]+$/.test(id),'home_mapping');
-    const data=await get(url+'/'+id,{headers});
-    if(data.state!=null && String(data.state).trim() && Number.isFinite(Number(data.state)))out[metric]=Number(data.state);
-  }
-  ensure(Object.keys(out).length,'unavailable');
-  return {[today]:out};
 }
 async function immich(c,today){
   const {url,key}=c.immich;
