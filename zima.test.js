@@ -36,7 +36,8 @@ test('Simulated SSH host upgrades once, checks integrity and pairs only after va
   assert.match(old.stdout,/UPGRADE[\s\S]*PAIR/);
   assert.match(run('0.4.1').stdout,/UPGRADE/);
   assert.match(run('0.5.0').stdout,/UPGRADE/);
-  const current=run('0.5.1');
+  assert.match(run('0.5.1').stdout,/UPGRADE/);
+  const current=run('0.5.2');
   assert.equal(current.status,0);
   assert.doesNotMatch(current.stdout,/UPGRADE/);
   assert.match(current.stdout,/PAIR/);

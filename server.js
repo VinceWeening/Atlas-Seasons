@@ -90,7 +90,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     process.exitCode=1;
   });
   server.listen(port,localRun?'127.0.0.1':process.env.HOST||'127.0.0.1',()=>{
-    console.log('Atlas Seasons v0.5.1 klaar');
+    console.log('Atlas Seasons v0.5.2 klaar');
     if(localRun){
       console.log('Lokaal op http://127.0.0.1:'+server.address().port+' | Eigen database, los van ZimaOS.');
       issueCode();

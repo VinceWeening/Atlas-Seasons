@@ -169,3 +169,26 @@ header{margin-bottom:19px}h3{font-size:17px}
 #cal-google label,.haDetail b{overflow-wrap:anywhere}
 dialog form .actions{flex-wrap:wrap}
 .metric .healthNote{margin-top:5px;font-size:11px;line-height:1.35;color:#b5bbce;white-space:normal}
+.sensorPick{max-height:34vh;overflow:auto;margin:8px 0}
+#sensorChoices{margin:18px 0}
+.planTools,.planFilter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.planTools .soft,.planFilter .soft{font-size:13px;padding:8px 12px}
+.planFilter{border-top:1px solid var(--edge);margin-top:16px;padding:16px 0}
+.planFilter select{margin:0;width:min(56%,330px)}
+#plannerBody{margin-top:16px}
+#planDays button{border:1px solid var(--edge);padding-block:11px}
+#planDays .chosen{background:#b4a6ff;color:#18132f}
+#planDays .chosen b{color:#18132f}
+#planDays i{display:flex;gap:3px;min-height:6px}
+.tone0{--accent:#a798fc}.tone1{--accent:#67dec3}.tone2{--accent:#ffb477}.tone3{--accent:#75b9ff}.tone4{--accent:#fb91ba}
+.dot{display:block;width:6px;height:6px;background:var(--accent);border-radius:50%}
+.chosen .dot{background:#433770}
+.planDay h3{margin:24px 0 10px;font-size:15px;display:block}
+.planDay h3:first-letter{text-transform:uppercase}
+.planEvent{display:grid;grid-template-columns:125px minmax(0,1fr);align-items:center;border-top:1px solid var(--edge);padding:13px 0;font-size:14px;overflow-wrap:anywhere}
+.planEvent time{font-size:13px;font-variant-numeric:tabular-nums;color:#c4c6d6}
+.planEvent div{border-left:3px solid var(--accent);padding:4px 12px}
+.planEvent b{font-weight:550}
+.planEvent sub{margin-top:4px;line-height:1.45}
+.planWarning{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:700px){.planEvent{grid-template-columns:95px minmax(0,1fr)}.planEvent time{font-size:12px}.planTools .soft{padding:7px}.nav span{font-size:clamp(8px,2.25vw,10px)}.nav:nth-child(5){margin:0}}

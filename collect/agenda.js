@@ -45,10 +45,10 @@ async function download(value,signal,hops=0){
     req.on('error',reject);
   });
 }
-export function expand(body,from,until){
+export function expand(body,from,until,titles=false){
   ensure(/^BEGIN:VCALENDAR\s/im.test(body)&&/END:VCALENDAR$/i.test(body.trim()),'calendar');
   return new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL('./ics-worker.js',import.meta.url),{workerData:{body,from,until},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:96}});
+    const worker=new Worker(new URL('./ics-worker.js',import.meta.url),{workerData:{body,from,until,titles},execArgv:[],resourceLimits:{maxOldGenerationSizeMb:96}});
     const fail=()=>reject(Error('calendar'));
     const timer=setTimeout(()=>{fail();worker.terminate();},5000);
     worker.once('message',rows=>Array.isArray(rows)?resolve(rows):fail());
@@ -56,8 +56,8 @@ export function expand(body,from,until){
     worker.once('exit',()=>{clearTimeout(timer);fail();});
   });
 }
-export async function readFeed(url,from,until){
-  try{return await expand(await download(url,AbortSignal.timeout(12000)),from,until);}
+export async function readFeed(url,from,until,titles=false){
+  try{return await expand(await download(url,AbortSignal.timeout(12000)),from,until,titles);}
   catch{throw Error('calendar');}
 }
 export const feeds=c=>c.calendar.feeds||[];
@@ -115,4 +115,52 @@ export async function googleTimes(c,id){
   const result=Object.values(data.calendars)[0];
   ensure(result&&!result.errors?.length&&Array.isArray(result.busy),'calendar');
   return result.busy.slice(0,50).map(e=>({start:Date.parse(e.start),end:Date.parse(e.end)}));
+}
+
+// A week is read on demand. Only the existing daily free/busy totals go to SQLite.
+export async function schedule(c,from,until,load=readFeed){
+  const sources=[],warnings=[];
+  const selected=c.calendar.enabled?c.calendar.ids:[];
+  const timeMin=new Date(from).toISOString(),timeMax=new Date(until).toISOString();
+  if(selected.length){
+    let names=[];
+    try{names=await googleList(c);}catch{warnings.push('Google-agendanamen ontbreken. Verbind Google opnieuw.');}
+    const calendars=selected.map(id=>({id,name:names.find(n=>n.id===id||n.raw===id)?.name||(id==='primary'?'Google Agenda':id),busy:true,events:[]}));
+    sources.push(...calendars);
+    try{
+      const headers={authorization:'Bearer '+await bearer('google',c)};
+      const fallback=[];
+      for(const source of calendars){
+        if(!c.calendar.titles){fallback.push(source);continue;}
+        try{
+          const q=new URLSearchParams({timeMin,timeMax,singleEvents:'true',orderBy:'startTime',maxResults:500,timeZone:'Europe/Amsterdam',
+            fields:'nextPageToken,items(status,summary,start,end,transparency)'});
+          const data=await get('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(source.id)+'/events?'+q,{headers});
+          if(data.nextPageToken)warnings.push(source.name+' · alleen de eerste 500 afspraken.');
+          const stamp=x=>Date.parse(x.dateTime||x.date+'T00:00:00Z');
+          source.events=(data.items||[]).filter(e=>e.status!=='cancelled'&&e.start&&e.end).map(e=>({
+            title:String(e.summary||'Bezet').slice(0,200),start:stamp(e.start),end:stamp(e.end),
+            dayStart:e.start.date,dayEnd:e.end.date,allDay:!!e.start.date,free:e.transparency==='transparent'
+          }));
+        }catch{fallback.push(source);}
+      }
+      if(fallback.length){
+        warnings.push('Google toont bezette tijden. Voor titels kies je bij Google koppelen ook ‘Afspraaktitels lezen’ en daarna Verbinden.');
+        const data=await get('https://www.googleapis.com/calendar/v3/freeBusy',{method:'POST',headers:{...headers,'content-type':'application/json'},
+          body:JSON.stringify({timeMin,timeMax,timeZone:'Europe/Amsterdam',items:fallback.map(({id})=>({id}))})});
+        for(const source of fallback){
+          const result=data.calendars?.[source.id]||data.calendars?.[names.find(n=>n.id===source.id)?.raw];
+          if(!Array.isArray(result?.busy)||result.errors?.length){warnings.push(source.name+' · geen toegang tot bezette tijden.');continue;}
+          source.events=result.busy.map(e=>({title:'Bezet',start:Date.parse(e.start),end:Date.parse(e.end)}));
+        }
+      }
+    }catch{warnings.push('Google Agenda kon niet volledig worden gelezen. Controleer de koppeling.');}
+  }
+  for(const feed of feeds(c)){
+    const source={name:feed.name,busy:feed.busy,events:[]};
+    sources.push(source);
+    try{source.events=await load(feed.url,from,until,true);}
+    catch{warnings.push(feed.name+' · abonnement niet bereikbaar.');}
+  }
+  return {sources:sources.map(({name,busy,events})=>({name,busy,events})),warnings};
 }

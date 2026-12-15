@@ -124,7 +124,7 @@ export function open(file,settings) {
       (!lighter || (r.effort??2)<=1));
     if(c.personalize!==false) candidates.sort((a,b)=>score(b)-score(a));
     const suggestions=candidates.slice(0,lighter?1:3).map(r=>r.id);
-    return {version:'0.5.1',health,metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
+    return {version:'0.5.2',health,metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
       accepted:current.filter(x=>x.action==='accept').map(x=>x.routine),
       insights,personalize:c.personalize!==false};
   }

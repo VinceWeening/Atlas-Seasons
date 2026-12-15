@@ -17,7 +17,7 @@ function millis(t,zone){
   }
   return stamp;
 }
-function parse({body,from,until}){
+function parse({body,from,until,titles}){
   const root=new ICAL.Component(ICAL.parse(body));
   if(root.name!=='vcalendar')throw Error('format');
   const fallback=root.getFirstPropertyValue('x-wr-timezone')||'Europe/Amsterdam';
@@ -41,7 +41,7 @@ function parse({body,from,until}){
       if(item.component.getFirstPropertyValue('status')==='CANCELLED')continue;
       const start=millis(startDate,zone),end=millis(endDate,zone);
       if(!Number.isFinite(start)||!Number.isFinite(end))throw Error('format');
-      if(start<until&&end>from)blocks.push({start,end,allDay:startDate.isDate,free:item.component.getFirstPropertyValue('transp')==='TRANSPARENT'});
+      if(start<until&&end>from)blocks.push({start,end,...(titles?{title:String(item.component.getFirstPropertyValue('summary')||'').slice(0,200)}:{}),allDay:startDate.isDate,free:item.component.getFirstPropertyValue('transp')==='TRANSPARENT'});
     }
   }
   return blocks.sort((a,b)=>a.start-b.start);

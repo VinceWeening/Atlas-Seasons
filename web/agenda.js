@@ -1,7 +1,7 @@
 'use strict';
 
 function agendaPage(){
-  return '<div class="switches modulebar">'+btn('page:link',icon('left')+' Koppelingen','soft')+btn('cal-add',icon('plus')+' Abonnement','primary')+'</div><div id="agendaList">Agenda’s ophalen…</div>';
+  return '<div class="switches modulebar">'+btn('page:planner',icon('calendar')+' Naar agenda','soft')+btn('page:link','Koppelingen','soft')+btn('cal-add',icon('plus')+' Abonnement','primary')+'</div><div id="agendaList">Agenda’s ophalen…</div>';
 }
 async function agendaLoad(){
   const target=$('#agendaList');
@@ -65,4 +65,55 @@ async function agendaSubmit(id,fd){
 async function agendaSave(body){
   await api('/ui/agenda',body);
   modal.close();toast('Opgeslagen · je planning wordt bijgewerkt');await load();
+}
+
+let plannerData,plannerSelected='';
+function plannerPage(){
+  plannerData=null;plannerSelected='';
+  const monday=state.daily.week.week;
+  const stamp=d=>date(d,{day:'numeric',month:'short'});
+  return '<section class="panel planner"><div class="planTools"><div class="switches">'+
+    small('week-shift:-7','left','Vorige week')+btn('date',stamp(monday)+' – '+stamp(dayadd(monday,6)),'soft')+
+    small('week-shift:7','right','Volgende week')+btn('pick:'+state.now,'Vandaag','soft')+'</div>'+
+    btn('page:agendas',icon('gear')+' Beheren','soft')+'</div><div id="plannerBody" role="status">Week ophalen…</div></section>';
+}
+async function plannerLoad(){
+  const target=$('#plannerBody'),monday=state.daily.week.week;
+  try{
+    const reply=await api('/ui/schedule?date='+monday);
+    if(!target.isConnected)return;
+    const days=Array.from({length:7},(_,i)=>dayadd(monday,i));
+    const iso=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'});
+    const rows=reply.sources.flatMap((s,i)=>s.events.map(e=>({...e,index:i,
+      first:e.dayStart||iso(e.start),last:e.dayEnd?dayadd(e.dayEnd,-1):iso(Math.max(e.start,e.end-1))}))).sort((a,b)=>a.start-b.start);
+    plannerData={...reply,days,rows};
+    if(!reply.sources.length){
+      target.innerHTML='<h3>Voeg je eerste agenda toe</h3><p>Koppel Google of plak een iCal-link om hier je afspraken te zien.</p>'+btn('page:agendas','Agenda’s beheren','primary');
+      return;
+    }
+    target.innerHTML='<div class="planFilter"><select aria-label="Filter op agenda" id="planSource"><option value="">Alle agenda’s</option>'+
+      reply.sources.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+'</option>').join('')+'</select>'+btn('planner-day:all','Hele week','soft')+'</div><div id="planDays" class="week"></div><div id="planRows"></div>'+
+      reply.warnings.map(x=>'<p class="planWarning">'+esc(x)+'</p>').join('')+(reply.warnings.length?btn('source:calendar','Google koppelen','soft'):'');
+    $('#planSource').onchange=()=>plannerDay(plannerSelected);
+    plannerDay('');
+  }catch(e){target.textContent=e.message;}
+}
+function plannerDay(day){
+  if(!plannerData)return;
+  plannerSelected=day==='all'?'':day;
+  const {sources,days,rows,warnings}=plannerData;
+  const source=$('#planSource').value;
+  const clock=t=>new Date(t).toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'});
+  const byDay=days.map(d=>rows.filter(r=>(source===''||String(r.index)===source)&&r.first<=d&&r.last>=d));
+  $('#planDays').innerHTML=days.map((d,i)=>btn('planner-day:'+d,date(d,{weekday:'short'})+'<b>'+Number(d.slice(8))+'</b><i>'+
+    [...new Set(byDay[i].map(e=>e.index))].slice(0,4).map(n=>'<em class="dot tone'+n%5+'"></em>').join('')+'</i>',
+    d===plannerSelected?'chosen':d===state.now?'today':'',date(d,{weekday:'long',day:'numeric',month:'long'})+' · '+byDay[i].length)).join('');
+  $('#planRows').innerHTML=days.map((d,i)=>{
+    if(plannerSelected&&plannerSelected!==d||!plannerSelected&&!byDay[i].length)return '';
+    return '<div class="planDay"><h3>'+(d===state.now?'Vandaag · ':'')+date(d,{weekday:'long',day:'numeric',month:'long'})+'</h3>'+
+      byDay[i].map(e=>{
+        const s=sources[e.index],when=e.allDay?'Hele dag':(d>e.first?'00:00':clock(e.start))+' – '+(d<e.last?'24:00':clock(e.end));
+        return '<article class="planEvent tone'+e.index%5+'"><time>'+when+'</time><div><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Alleen bekijken')+(e.free?' · Vrij':'')+'</sub></div></article>';
+      }).join('')+(byDay[i].length?'':'<p>Geen afspraken gevonden voor deze dag.</p>')+'</div>';
+  }).join('')||'<p>'+(warnings.length?'Geen afspraken ontvangen. Controleer de melding hieronder.':'Geen afspraken gevonden voor deze week.')+'</p>';
 }

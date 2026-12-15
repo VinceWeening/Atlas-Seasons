@@ -1,9 +1,9 @@
 import {readFileSync} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import {settings,read,save,authorize,defaults} from './collect/settings.js';
-import {googleTimes,agendaInfo,editAgenda,googleList,feeds,readFeed} from './collect/agenda.js';
-import {liveHealth,inventory,categories,entityId,originKey,pastDay,selected} from './collect/home.js';
-import {sensorIds} from './collect/providers.js';
+import {schedule,googleTimes,agendaInfo,editAgenda,googleList,feeds,readFeed} from './collect/agenda.js';
+import {healthOptions,liveHealth,inventory,categories,entityId,originKey,pastDay,selected} from './collect/home.js';
+import {midnight,sensorIds,shift} from './collect/providers.js';
 import {check,local,day} from './store.js';
 
 const files=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/home.js','home.js'],['/agenda.js','agenda.js'],['/art.js','art.js']]);
@@ -89,6 +89,27 @@ export function dashboard(store,sync,mode){
       save('pair',{});const id=nonce();sessions.set(id,Date.now()+43200000);send({id});return true;
     }
     if(route==='POST logout'){sessions.delete(token);pending.delete(token);send({ok:true});return true;}
+    if(route==='GET health-options'){
+      const cfg=settings().home,key=url.searchParams.get('key');
+      check(['steps','bodyBattery','sleepMinutes'].includes(key),'Onbekende meting');
+      check(cfg.enabled,'Schakel Home Assistant in via Koppelingen.');
+      let data;
+      try{data=await hub.view(cfg);}
+      catch{check(false,'Home Assistant is niet bereikbaar. Controleer het adres en token.',502);}
+      send(healthOptions(cfg,data.items,key));return true;
+    }
+    if(route==='POST choose-sensor'){
+      const c=settings(),cfg=c.home;
+      check(cfg.enabled&&['steps','bodyBattery','sleepMinutes'].includes(b.key),'Controleer de meting.');
+      if(b.id==='')delete cfg.entities[b.key];
+      else{
+        const data=await hub.view(cfg);
+        check(healthOptions(cfg,data.items,b.key).items.some(x=>x.id===b.id&&x.value!=null),'Deze sensor heeft nu geen geldige waarde.');
+        check(JSON.stringify(settings().home)===JSON.stringify(cfg),'Instellingen gewijzigd. Probeer opnieuw.',409);
+        cfg.entities[b.key]=b.id;
+      }
+      save('sources',c);send({ok:true});return true;
+    }
     if(route==='GET health-now'){
       const d=local()[0],daily=await dayReport(d);
       daily.overrides=store.manual(d);send(daily);return true;
@@ -102,6 +123,10 @@ export function dashboard(store,sync,mode){
         return {date,steps:item.context.steps,sleepMinutes:item.context.sleepMinutes,bodyBattery:item.context.bodyBattery,busy:item.context.busyMinutes,done:item.current.filter(x=>x.action==='done').length};
       });
       daily.overrides=store.manual(d);send({now,daily,days,year:store.wrapped(d.slice(0,4)),status:sync.status()});return true;
+    }
+    if(route==='GET schedule'){
+      const d=day(url.searchParams.get('date')||local()[0]);
+      send(await schedule(settings(),midnight(d),midnight(shift(d,7))));return true;
     }
     if(route==='GET agendas'){send(agendaInfo(settings()));return true;}
     if(route==='GET google-list'){
@@ -159,6 +184,7 @@ export function dashboard(store,sync,mode){
         check(typeof b.gmail==='boolean'&&typeof b.calendar==='boolean','Kies een Google-dienst');
         c.gmail.enabled=b.gmail;c.calendar.enabled=b.calendar;
         if(b.ids)c.calendar=edited('calendar',{ids:b.ids,enabled:b.calendar}).calendar;
+        if(typeof b.titles==='boolean')c.calendar.titles=b.titles;
       }
       if(b.connect){
         check(['google','spotify','strava'].includes(b.name),'Geen OAuth-bron');

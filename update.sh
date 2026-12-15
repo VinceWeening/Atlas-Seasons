@@ -43,37 +43,37 @@ while read -r hash file; do
 done <<'FILES'
 b8caa0733913218df3167e6c72cd3411b1cd03bd0adde92c1b9008a4aa7132fc  client.js
 f1703a1297f480aac6fe4f930bda95035cdb5138baf359776434a57539e6fed4  collection.test.js
-a172232247061d6072f4c3a6d03a05771ec01d06b119144cc0e2535d91e65b78  dashboard.js
+c3523d3b298a8acca729c5f6dd75ba941ae6d594de116b93ee363c6b6e730696  dashboard.js
 a1a39f091326764d59cef940d11d212b51157daf85b59e79ee1b3a0fae45c842  dashboard.test.js
 00e6d7a6db4c9a164ded37a23bcc6e188dd9f07c9edd764382f18104723530ca  pair.js
 4b3786e611c61379aafee6aae8bf51d7b7d5d82ab4f459c09946d4a0bfd801bf  demo.js
-5b193031e88732988504a12a49ad9a7035c6e0dea6263d34a84cee1a218d40e2  modules.test.js
-d6fc9d9182941136c191c78f5f0a7b4304d11072dc3a630e8273f2d4ff4e1f41  web/home.js
-00bb50262c72ad3dba1602511a03c459a411f14ad0572639545e0471824dd018  web/agenda.js
-db31f66a71b4b505c07b5227147ac076f0f72f8f7dc4e41ee7c091f7528a4ce3  collect/ics-worker.js
+1f65836d96f6630b2ea327986562eacb3afc9f74c25bebd182129b36de768305  modules.test.js
+e9eaf3eeeec6897fdbf452b3fa0d75d18c0237eca29944be882a2de483a3fe2f  web/home.js
+b9a3b10516ebdca94ee8f1406b2aff947c82b8f6a049c18fcb59a9f95de6f03c  web/agenda.js
+dfb1ad65fd08fe92f128d52baeb7cd4a350567cad0e9165439553ed2ef88d365  collect/ics-worker.js
 1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5  collect/ICAL-LICENSE
 6643f20634241dc040e02c2f10e3c48cf9bcda4b3180f4321a3d05a3a83dfe52  collect/ical.min.js
-63f365bf7dbcc8d58b4e35bbedfedc2968538acd378622f456d65c4c05f5fa89  collect/agenda.js
-22b6fc925b92251e617e719420cee5b98df094f92f340c597d30c11ad1c1858b  collect/home.js
-f622eb652cec3586bdec7c393dcff400a0f3640183925b03e3fca54825d26f7b  server.js
+cc4edc61439ea3bb285e4d178e421955bd3faabedec9f42b288a374b8f0afcaa  collect/agenda.js
+65cd1b7079b7efcdbdea5317c610f35ea7948ff14768e63184a2dfbde7538c6f  collect/home.js
+b6a7dc911d532f88235f4639dd4ac269cf5f4d8d7bd3551b6bd7c238422f85dc  server.js
 fd6bf616bf7a176f5b260b0b4d96445b2efc411695911e2457f695b0ebd02ade  setup.js
-3460bf4d1d912df9e5c74dbec9253f90d64dd045cf5d369a4870293f7075ecf7  store.js
+34826117a291d0294f1bdfd5c6930d0a7be2001edb44785f85d83416968ad600  store.js
 588369ba54c347d9663d84769fdea00c914fc5deb46a96e6404abbb6668082db  test.js
 d7fd5c85003016b99bb0c9e7e1735bb1aef50ed0ee65abe3f66eab605d93afb7  collect/import.js
 c3a0b40f5e69e5397274a572e6bc62be35e7346699d028aa7e02dd6f5f131a0d  collect/providers.js
-e4192b2f4a2d7aa9c7dfc55a86536247ad9a8f49f9c848684a82b9309eccf752  collect/settings.js
+a83f70a738a095069c9ed3f54478e562e509cf6edbb37e06aee1b07f9ff99ef6  collect/settings.js
 dd4fa842628502a3437a23a774d2b949c9ef5d1d4389d4a4f6e4429541b06ac9  collect/storage.js
 fca9ef11136850077592296142cdfcef1c67ee2fd693a0bed2c5b316608657c8  collect/sync.js
-b96fb53316e93792a57f66e6c6facaef293c4d965f6369accffcb785c4fcc05f  web/app.js
+d522802a2eaeba34634a2aa2124371f5649b484e345da572540228d0c702a6f2  web/app.js
 aa4dfb5808877203c820d19adf9c22b5e7c1ac6db00f5c8941571d0ee29df23a  web/art.js
 2d463ea7a7b98bb2a979a973d5a4b7ee1c18e360ee230088243800156473841b  web/index.html
-509887e8b43aa90dca7dac35813bdab29c352330ef8d9d5c5bfbbdfcee432994  web/style.css
+338e4ec63cdcb5b1e5a31c7614dd513963fce908b27db7d48379474417fff26e  web/style.css
 d832be22f8143541034c6eccff2958eac45475438482580b2ef63766c9868345  routines.json
-af0588fffe6acccc2d3e78a6096601b65f9c9fd5a06d33b3b50fb4e13a4ddc77  package.json
+ba3dbe78cae01e2b97fab803d4955e778abdb82368f50d52bc34e392f8c2da1b  package.json
 f5da7476c2aaaa56581551c94598e1e9918872a0c70fadb13d708939057a0444  .gitignore
 35205142a1fce0e07bc9dc9cecd73fdec5882f0a6872fad665397d079d1c20da  .vscode/launch.json
 63810824e5f138eb0822aa71ad5ed5d504a6139587d037beab86b023a4ccf194  SOURCES.md
-03ab6bd3087ddd6c8d7af8a04d44cebc9748eae5bde2986eddb238845c1aee6a  README.md
+16e370703e8e591b903c17c76b3342e7d3c34509352a481e6bde736be949a956  README.md
 FILES
 chown -R 1000:1000 "$work"
 image=$(docker inspect -f '{{.Image}}' "$name")
@@ -94,7 +94,7 @@ while [ "$n" -lt 20 ]; do
     docker exec -w /seasons/app "$name" node client.js day >/dev/null 2>&1 &&
     docker exec -w /seasons/app "$name" node client.js wrapped >/dev/null 2>&1; then
     state=done
-    echo "OK - Atlas Seasons 0.5.1 actief. Vorige map: $backup"
+    echo "OK - Atlas Seasons 0.5.2 actief. Vorige map: $backup"
     echo "Verbindingscode: sudo docker exec atlas-seasons node pair.js"
     exit 0
   fi

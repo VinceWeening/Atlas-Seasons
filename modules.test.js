@@ -181,3 +181,47 @@ test('Individual Google calendar preview only returns time blocks and leaves the
   assert.deepEqual(Object.keys(rows[0]),['start','end']);
   assert.deepEqual(c.calendar.ids,['primary']);
 });
+
+test('Pick a valid step sensor among unavailable and goal sensors, require a choice for two real counters',async()=>{
+  const {detectHealth,healthOptions}=await import('./collect/home.js');
+  const rows=[
+    {entity_id:'sensor.iphone_steps',state:'unavailable'},
+    {entity_id:'sensor.garmin_totalsteps',state:'8213',attributes:{unit_of_measurement:'steps/day'}},
+    {entity_id:'sensor.steps_goal',state:'10000',attributes:{unit_of_measurement:'steps'}},
+    {entity_id:'sensor.stappen_resterend',state:'500'}
+  ].map(normalize);
+  assert.equal(detectHealth(homeConfig,rows).steps.value,8213);
+  rows.push(normalize({entity_id:'sensor.stappenteller',state:'7612'}));
+  assert.equal(detectHealth(homeConfig,rows).steps.status,'ambiguous');
+  const cfg={...homeConfig,entities:{steps:'sensor.stappenteller'}};
+  assert.equal(detectHealth(cfg,rows).steps.value,7612);
+  assert.equal(healthOptions(cfg,rows,'steps').items.filter(x=>x.likely&&x.value!=null).length,2);
+});
+test('Week calendar preserves Google busy times when titles denied and isolates an unavailable feed',async t=>{
+  const {schedule}=await import('./collect/agenda.js');
+  const c=structuredClone(defaults);
+  c.google={clientId:'example',clientSecret:'unit'};
+  c.calendar={enabled:true,ids:['primary'],titles:true,feeds:[{name:'Tennis',busy:false,url:'hidden'},{name:'School',url:'failed'}]};
+  save('oauth-google',{client_id:'example',refresh_token:'example'});
+  t.mock.method(global,'fetch',async url=>{
+    if(url.endsWith('/token'))return Response.json({access_token:'test',expires_in:3600});
+    if(url.includes('calendarList'))return Response.json({items:[{id:'home',primary:true,summary:'Thuis'}]});
+    if(url.includes('/events?'))return new Response('',{status:403});
+    return Response.json({calendars:{home:{busy:[{start:'2026-12-15T10:00Z',end:'2026-12-15T11:00Z'}]}}});
+  });
+  const result=await schedule(c,Date.parse('2026-12-14'),Date.parse('2026-12-21'),async url=>{
+    if(url==='failed')throw Error('offline');
+    return [{title:'Wedstrijd'}];
+  });
+  assert.equal(result.sources[0].name,'Thuis');
+  assert.equal(result.sources[0].events[0].title,'Bezet');
+  assert.equal(result.sources[1].events[0].title,'Wedstrijd');
+  assert.equal(result.warnings.length,2);
+  assert.ok(!JSON.stringify(result).includes('hidden'));
+});
+test('iCal titles only included in the interactive agenda request',async()=>{
+  const input='BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:1\nDTSTART:20261215T200000Z\nDTEND:20261215T210000Z\nSUMMARY:Tennis\nEND:VEVENT\nEND:VCALENDAR';
+  const end=Date.parse('2027-01-01');
+  assert.equal((await expand(input,0,end))[0].title,undefined);
+  assert.equal((await expand(input,0,end,true))[0].title,'Tennis');
+});

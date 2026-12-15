@@ -28,7 +28,8 @@ const btn=(a,t,cl='',label='')=>'<button class="'+cl+'" data-act="'+esc(a)+'" '+
 const small=(a,k,l)=>btn(a,icon(k),'small',l);
 const meter=(v,m)=>'<div class="meter"><i style="width:'+Math.min(100,m?100*v/m:0)+'%"></i></div>';
 const metricLabel={steps:'Stappen',bodyBattery:'Body Battery',sleepMinutes:'Slaap (min)',busyMinutes:'Gepland (min)',freeGiB:'Vrij (GiB)',totalGiB:'Opslag (GiB)',volumeKg:'Volume (kg)',trainingSeconds:'Trainingsduur (s)',workouts:'Trainingen',plays:'Nummers',received:'Ontvangen',sent:'Verstuurd',maxTempC:'Maximum (°C)',rainMm:'Neerslag (mm)',libraryImages:'Foto’s',libraryVideos:'Video’s',playedMovies:'Films',playedEpisodes:'Afleveringen',energy:'Energie'};
-const tabs={home:'Vandaag',quest:'Challenges',chart:'Statistieken',user:'Profiel',link:'Koppelingen',gear:'Instellingen'};
+paths.planner=paths.calendar;
+const tabs={home:'Vandaag',...(!demo?{planner:'Agenda'}:{}),quest:'Challenges',chart:'Statistieken',user:'Profiel',link:'Koppelingen',gear:'Instellingen'};
 const names={system:mode==='zima'?'ZimaOS':'Lokale opslag',calendar:'Google Agenda',gmail:'Gmail',strava:'Strava',hevy:'Hevy',spotify:'Spotify',github:'GitHub',home:'Home Assistant',immich:'Immich',jellyfin:'Jellyfin',weather:'Weer',apple:'Apple Health',manual:'Eigen import',phone:'Telefoon'};
 const pref=k=>localStorage.getItem('atlas-'+k);
 const set=(k,v)=>localStorage.setItem('atlas-'+k,v);
@@ -69,9 +70,10 @@ function render(){
   '<main>'+(demo?'<div class="notice">Demo · Fictieve gegevens · Wijzigingen in je dag verdwijnen bij herstart</div>':localMode?'<div class="notice">Lokaal · Gegevens op deze pc</div>':'')+'<header><div><div class="kicker">'+stamp+'</div><h1>'+({house:'Home Assistant',agendas:'Agenda’s'}[page]||tabs[page])+'</h1></div><div class="actions">'+
   (['home','quest','chart'].includes(page)?'<div class="calendar">'+small('shift:-1','left','Vorige dag')+btn('date',icon('calendar')+(d.day===state.now?'Vandaag':date(d.day,{day:'numeric',month:'short'})))+small('shift:1','right','Volgende dag')+'</div>':'')+
   (page==='home'?btn('checkin',icon('plus')+'<span>Check-in</span>','primary','Check-in'):page==='link'&&!demo?btn('sync',icon('sync')+'<span>Vernieuwen</span>','primary','Vernieuwen'):'')+'</div></header>'+
-  ({home:homePage,chart:stats,quest:quests,user:profile,gear:prefs,link:connections,house:housePage,agendas:agendaPage}[page])()+'</main>';
+  ({home:homePage,chart:stats,quest:quests,user:profile,gear:prefs,link:connections,house:housePage,agendas:agendaPage,planner:plannerPage}[page])()+'</main>';
   if(page==='house')inventoryLoad();
   if(page==='agendas')agendaLoad();
+  if(page==='planner')plannerLoad();
 }
 function hero(force=false){
   const y=state.year;
@@ -172,7 +174,7 @@ async function source(k){
   let href=links[k];
   if(loc[k]&&/^https?:\/\//i.test(o.url))href=o.url.replace(/\/$/,'')+loc[k];
   if(href)html+='<a rel="noopener noreferrer" target="_blank" href="'+esc(href)+'">Open '+esc(names[k]||'Google Cloud')+' ↗</a>';
-  html+='<form id="source" data-name="'+k+'">'+(k==='google'?toggle('calendar','Agenda',config.calendar.enabled)+toggle('gmail','Gmail',config.gmail.enabled):toggle('enabled','Ingeschakeld',o.enabled||(k==='home'&&!o.token)));
+  html+='<form id="source" data-name="'+k+'">'+(k==='google'?toggle('calendar','Agenda',config.calendar.enabled)+toggle('titles','Afspraaktitels lezen (opnieuw verbinden)',config.calendar.titles)+toggle('gmail','Gmail',config.gmail.enabled):toggle('enabled','Ingeschakeld',o.enabled||(k==='home'&&!o.token)));
   for(const field of fields[k].split(' ').filter(Boolean)){
     const secret=['key','token','clientSecret'].includes(field);
     if(field==='includePrivate'){html+=toggle(field,labels[field],o[field]);continue;}
@@ -195,7 +197,10 @@ async function action(a){
   if(cmd.startsWith('ha-'))return haAction(cmd,arg);
   if(cmd.startsWith('cal-'))return agendaAction(cmd,arg);
   switch(cmd){
+    case 'use-sensor':return useSensor(arg);
     case 'health-detail':return healthDetail(arg);
+    case 'week-shift':chosen=dayadd(d.day,Number(arg));await load();return;
+    case 'planner-day':plannerDay(arg);return;
     case 'trend':trend=arg;render();return;
     case 'close':modal.close();return;
     case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);if(arg==='home'&&!demo)await load();return;
@@ -257,7 +262,7 @@ document.addEventListener('submit',async ev=>{
         else if(v!==undefined)values[field]=v.trim();
       }
       if(name==='home'){inventoryData=null;if(page==='house')page='link';}
-      const result=await api('/ui/source',{name,values,connect:submit?.value==='connect',calendar:fd.has('calendar'),gmail:fd.has('gmail'),ids:obj.ids?.split(',').map(s=>s.trim())});
+      const result=await api('/ui/source',{name,values,connect:submit?.value==='connect',calendar:fd.has('calendar'),titles:fd.has('titles'),gmail:fd.has('gmail'),ids:obj.ids?.split(',').map(s=>s.trim())});
       if(submit?.value==='verify'){
         await source(name);
         await action('test:'+name);

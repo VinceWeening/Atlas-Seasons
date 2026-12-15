@@ -108,7 +108,10 @@ function liveTile(d,k,label,value,unit,i){
   const offline=h?.connection==='offline',cached=offline&&reading?.status==='ok';
   if(cached)value=reading.value;
   if(key==='sleepMinutes'&&value!=null)value=Math.floor(value/60)+'u '+value%60+'m';
-  let note='',action='checkin';
+  let note='',action=i===3&&!demo?'page:planner':'checkin';
+  if(!h&&key&&!demo&&d.day===state.now&&!state.status.sources.home?.enabled&&value==null){
+    action='source:home';note='Home Assistant koppelen';
+  }
   if(h){
     const stamp=reading?.updated||h.checked;
     const time=Date.parse(stamp);
@@ -126,13 +129,14 @@ function liveTile(d,k,label,value,unit,i){
 function healthDetail(key){
   const h=state.daily.health,r=h.fields[key];
   const status=h.connection==='offline'?'Geen verbinding. Een eerdere meting telt niet mee voor het dagadvies.':
-    r.status==='ambiguous'?'Er zijn meerdere mogelijke sensoren. Kies je eigen sensor bij Dagdashboard.':
+    r.status==='ambiguous'?'Er zijn meerdere mogelijke sensoren. Kies hieronder de sensor van je eigen apparaat.':
     r.status==='unavailable'?'De sensor geeft geen bruikbare waarde. Controleer de status en eenheid.':
     r.status==='missing'?'Geen eenduidige sensor gevonden. Koppel er zo nodig zelf een bij Dagdashboard.':
     'Rechtstreeks uit Home Assistant via '+(h.connection==='live'?'WebSocket.':'REST.');
   show(metricLabel[key],'<p>'+esc(status)+'</p><div class="haDetail">'+(r?.id?line('Entiteit',r.id):'')+
     (r?.updated?line('Sensor bijgewerkt',new Date(r.updated).toLocaleString('nl-NL',{timeZone:'Europe/Amsterdam'})):'')+
-    btn('page:house','Home Assistant','primary')+' '+btn('checkin','Check-in','soft')+'</div>');
+    '<div id="sensorChoices">Sensoren ophalen…</div>'+btn('page:house','Home Assistant','soft')+' '+btn('checkin','Check-in','soft')+'</div>');
+  sensorPicker(key);
 }
 let readingHealth=false;
 async function refreshHealth(){
@@ -160,3 +164,31 @@ async function refreshHealth(){
 }
 setInterval(refreshHealth,5000);
 document.addEventListener('visibilitychange',refreshHealth);
+
+async function sensorPicker(key){
+  const target=$('#sensorChoices');
+  if(!target)return;
+  try{
+    const {items,pinned}=await api('/ui/health-options?key='+encodeURIComponent(key));
+    if(!target.isConnected)return;
+    const likely=items.filter(x=>x.likely);
+    target.innerHTML='<h3>Sensor kiezen</h3><p>'+items.length+' sensoren beschikbaar · '+likely.length+' herkend. Kies een bron om de dagstand voor Wrapped te bewaren.</p>'+
+      '<input type="search" aria-label="Sensor zoeken" placeholder="Zoek naam of sensor-ID"><div class="sensorPick"></div>'+
+      (pinned?btn('use-sensor:'+key+'|','Terug naar automatisch','soft'):'');
+    const input=target.querySelector('input'),list=target.querySelector('.sensorPick');
+    function filter(){
+      const q=input.value.trim().toLowerCase();
+      const rows=items.filter(x=>!q?x.likely||x.id===pinned:(x.id+' '+x.name).toLowerCase().includes(q));
+      list.innerHTML=rows.slice(0,40).map(x=>{
+        const text='<span><b>'+esc(x.name)+'</b><sub>'+esc(x.id)+'</sub></span><strong>'+esc(x.state+' '+x.unit)+'<sub>'+(x.value==null?'Niet bruikbaar':x.id===pinned?'Gekozen':'Kiezen')+'</sub></strong>';
+        return x.value==null?'<div class="haRow">'+text+'</div>':btn('use-sensor:'+key+'|'+x.id,text,'haRow');
+      }).join('')||'<p>Geen match. Zoek bijvoorbeeld op Garmin of iPhone. Controleer in Home Assistant of de sensor ingeschakeld is en een getal doorgeeft.</p>';
+    }
+    input.oninput=filter;filter();
+  }catch(e){target.textContent=e.message;}
+}
+async function useSensor(arg){
+  const [key,id]=arg.split('|');
+  await api('/ui/choose-sensor',{key,id});
+  modal.close();await load();toast(id?'Sensor gekoppeld':'Automatische herkenning aan');
+}
