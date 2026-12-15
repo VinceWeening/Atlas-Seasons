@@ -102,3 +102,17 @@ export async function editAgenda(b,load=readFeed){
   save('sources',c);
   return agendaInfo(c);
 }
+
+export async function googleTimes(c,id){
+  ensure(typeof id==='string'&&id.length>0&&id.length<=512,'calendar');
+  const access=await bearer('google',c);
+  const start=Date.now();
+  const data=await get('https://www.googleapis.com/calendar/v3/freeBusy',{
+    method:'POST',headers:{authorization:'Bearer '+access,'content-type':'application/json'},
+    body:JSON.stringify({timeMin:new Date(start).toISOString(),timeMax:new Date(start+15*86400000).toISOString(),
+      timeZone:'Europe/Amsterdam',items:[{id}]})
+  });
+  const result=Object.values(data.calendars)[0];
+  ensure(result&&!result.errors?.length&&Array.isArray(result.busy),'calendar');
+  return result.busy.slice(0,50).map(e=>({start:Date.parse(e.start),end:Date.parse(e.end)}));
+}

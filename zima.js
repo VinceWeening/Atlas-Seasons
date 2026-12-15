@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 const revision='a1dadb284698a23039a5c14eaf9dd94ea331f691';
-const digest='b47a17ba7286178009d028bd25419d8de3b2413835bcb16076a8476992ae01d7';
+const digest='7dd36464a172be5dbbd2e27110a9787a5f5282afaefcc5f20c6a1a96e7a078c9';
 
 // Run on the host. Only upgrade known older releases.
 // Never send secrets to GitHub or copy the server database to the laptop.
@@ -13,8 +13,8 @@ atlas() { sudo docker exec -w /seasons/app atlas-seasons node "$@"; }
 version=$(atlas -p 'require("./package.json").version')
 echo "Atlas Seasons op ZimaOS: $version"
 case "$version" in
-  0.3.0|0.3.1|0.4.0|0.4.1)
-    echo 'Eenmalige update naar 0.5.0 met behoud van data en back-up.'
+  0.3.0|0.3.1|0.4.0|0.4.1|0.5.0)
+    echo 'Eenmalige update naar 0.5.1 met behoud van data en back-up.'
     umask 077
     tmp=$(mktemp -d /tmp/atlas-online.XXXXXX)
     trap 'rm -f "$tmp/update.sh"; rmdir "$tmp"' EXIT
@@ -47,7 +47,7 @@ export function sshArgs(target='Vince@ZimaOS'){
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
     const args=sshArgs(process.argv[2]);
-    console.log('Atlas Online via SSH. Oudere versies 0.3.0, 0.3.1, 0.4.0 en 0.4.1 worden bijgewerkt.');
+    console.log('Atlas Online via SSH. Oudere versies 0.3.0, 0.3.1, 0.4.0, 0.4.1 en 0.5.0 worden bijgewerkt.');
     const ssh=spawn('ssh',args,{stdio:'inherit'});
     ssh.on('error',()=>{console.error('Controleer of OpenSSH Client op deze pc is geïnstalleerd.');process.exitCode=1;});
     ssh.on('exit',code=>{

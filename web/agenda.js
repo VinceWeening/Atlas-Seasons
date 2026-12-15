@@ -8,12 +8,21 @@ async function agendaLoad(){
   try{
     const c=await api('/ui/agendas');
     if(target!==$('#agendaList'))return;
-    const google='<section class="panel"><h3>Google Agenda</h3><p>'+(c.google?c.ids.length+' geselecteerd voor je weekplanning':'Geen Google-agenda actief')+'</p>'+
+    const google='<section class="panel"><h3>Google Agenda</h3><p>'+(c.google?c.ids.length+' geselecteerd voor je weekplanning':'Geen Google-agenda actief')+'</p><div id="googleRows"></div>'+
       '<div class="switches">'+btn('cal-list','Agenda’s kiezen','primary')+btn('source:calendar','Google koppelen','soft')+'</div></section>';
     const list=c.feeds.map(x=>'<div class="subscription"><h4>'+esc(x.name)+'</h4><p>'+(x.busy?'Telt mee voor je planning':'Alleen bekijken')+'</p><div class="switches">'+
       btn('cal-view:'+x.id,'Komende 15 dagen','soft')+btn((x.busy?'cal-off:':'cal-on:')+x.id,x.busy?'Niet meetellen':'Meetellen','soft')+btn('cal-remove:'+x.id,'Verwijderen','soft')+'</div></div>').join('');
     target.innerHTML=google+'<section class="panel"><h3>Abonnementen</h3><p>Voeg een iCal-link toe voor bijvoorbeeld sport of school. Atlas telt alleen bezette tijd met begin- en eindtijd mee. Overlap telt één keer.</p>'+
       (list||btn('cal-add','Eerste abonnement toevoegen','soft'))+'</section>';
+    if(c.google){
+      const rows=target.querySelector('#googleRows');
+      rows.textContent='Agenda’s ophalen…';
+      try{
+        const {items}=await api('/ui/google-list');
+        if(!rows.isConnected)return;
+        rows.innerHTML=items.map(x=>btn('cal-times:'+encodeURIComponent(x.id),'<span><b>'+esc(x.name)+'</b><sub>'+(c.ids.includes(x.id)||c.ids.includes(x.raw)?'Telt mee':'Alleen bekijken')+'</sub></span>'+icon('right'),'haRow')).join('')||'Geen agenda’s gevonden.';
+      }catch(e){rows.textContent=e.message;}
+    }
   }catch(e){target.textContent=e.message;}
 }
 async function agendaAction(cmd,id){
@@ -33,13 +42,17 @@ async function agendaAction(cmd,id){
     }catch(e){if(target.isConnected)show('Google-agenda’s','<p>'+esc(e.message)+'</p>'+btn('source:calendar','Google koppelen','primary'));}
     return;
   }
-  if(cmd==='cal-view'){
-    show('Komende 15 dagen','<p>Abonnement lezen…</p>');
+  if(cmd==='cal-view'||cmd==='cal-times'){
+    show('Komende 15 dagen','<p>Agenda lezen…</p>');
     const target=modal.querySelector('p');
-    const {events}=await api('/ui/feed?id='+encodeURIComponent(id));
+    let events;
+    try{
+      const data=cmd==='cal-times'?await api('/ui/google-times',{id:decodeURIComponent(id)}):await api('/ui/feed?id='+encodeURIComponent(id));
+      events=data.events;
+    }catch(e){target.textContent=e.message;return;}
     if(!target.isConnected)return;
     const at=(t,dayOnly)=>new Date(t).toLocaleString('nl-NL',{timeZone:'Europe/Amsterdam',dateStyle:'medium',timeStyle:dayOnly?undefined:'short'});
-    show('Komende 15 dagen','<p>Tijden in Nederland. Atlas bewaart geen titels of locaties. Maximaal 50 afspraken.</p>'+(events.map(e=>line(at(e.start,e.allDay),(e.allDay?'Hele dag':at(e.end,false))+(e.free?' · Vrij':''))).join('')||'<p>Geen afspraken in deze periode.</p>'));return;
+    show('Komende 15 dagen','<p>Tijden in Nederland. Atlas bewaart geen titels of locaties. '+(cmd==='cal-times'?'Maximaal 50 bezette tijdvakken.':'Maximaal 50 afspraken.')+'</p>'+(events.map(e=>line(at(e.start,e.allDay),(e.allDay?'Hele dag':at(e.end,false))+(e.free?' · Vrij':''))).join('')||'<p>Geen afspraken in deze periode.</p>'));return;
   }
   if(cmd==='cal-remove'){
     show('Abonnement verwijderen','<p>Deze kalender verdwijnt uit Atlas. De oorspronkelijke kalender blijft bestaan.</p>'+btn('cal-confirm:'+id,'Verwijderen','primary'));return;

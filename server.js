@@ -32,7 +32,7 @@ export function api(store,key,sync=collector(store.storage),mode='standard') {
       }
       if(req.method==='GET') {
         if(path==='/v1/sources')return send(sync.status());
-        if(path==='/v1/day') return send(store.today(d));
+        if(path==='/v1/day') return send(await ui.dayReport(d));
         if(path==='/v1/week') return send({live:store.plan(d),original:store.original(d)});
         if(path==='/v1/history') return send(store.history(d));
         if(path==='/v1/wrapped') return send(store.wrapped(url.searchParams.get('year')??local()[0].slice(0,4)));
@@ -90,7 +90,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     process.exitCode=1;
   });
   server.listen(port,localRun?'127.0.0.1':process.env.HOST||'127.0.0.1',()=>{
-    console.log('Atlas Seasons v0.5.0 klaar');
+    console.log('Atlas Seasons v0.5.1 klaar');
     if(localRun){
       console.log('Lokaal op http://127.0.0.1:'+server.address().port+' | Eigen database, los van ZimaOS.');
       issueCode();

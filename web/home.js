@@ -65,11 +65,11 @@ async function haAction(cmd,id){
   }
   if(cmd==='ha-map'){
     const sensors=data.items.filter(x=>x.domain==='sensor'&&x.value!=null&&!data.excluded.includes(x.id));
-    show('Dagdashboard','<p>Optioneel. Atlas bewaart deze dagwaarden ook voor Wrapped, los van de 30 dagen historie. Controleer de eenheden.</p><form id="haMap">'+Object.entries(metricOptions).map(([k,label])=>{
+    show('Dagdashboard','<p>Vandaag herkent Body Battery, stappen en slaap automatisch. Kies hieronder alleen bij twijfel of om dagwaarden op te slaan. Atlas bewaart deze dagwaarden ook voor Wrapped, los van de 30 dagen historie. Controleer de eenheden.</p><form id="haMap">'+Object.entries(metricOptions).map(([k,label])=>{
       const current=data.entities[k];
       const options=new Map(sensors.map(x=>[x.id,x.name+' · '+x.state+' '+x.unit+' · '+x.id]));
       if(current&&!options.has(current))options.set(current,current+' (niet beschikbaar)');
-      return '<label>'+label+'<select name="'+k+'"><option value="">Geen</option>'+[...options].map(([key,v])=>'<option value="'+esc(key)+'" '+(key===current?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
+      return '<label>'+label+'<select name="'+k+'"><option value="">Automatisch · geen dagopslag</option>'+[...options].map(([key,v])=>'<option value="'+esc(key)+'" '+(key===current?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
     }).join('')+'<button class="primary">Opslaan</button></form>');return;
   }
   const x=data.items.find(x=>x.id===id);if(!x)return;
@@ -101,3 +101,62 @@ async function haSubmit(id,fd){
 }
 document.addEventListener('input',e=>{if(e.target.closest('.haFilters')){haLimit=60;haRows();}});
 setInterval(()=>{if(!document.hidden&&!modal.open&&page==='house'&&state)inventoryLoad();},3000);
+
+function liveTile(d,k,label,value,unit,i){
+  const key=['bodyBattery','sleepMinutes','steps'][i];
+  const h=key&&d.health,reading=h?.fields[key];
+  const offline=h?.connection==='offline',cached=offline&&reading?.status==='ok';
+  if(cached)value=reading.value;
+  if(key==='sleepMinutes'&&value!=null)value=Math.floor(value/60)+'u '+value%60+'m';
+  let note='',action='checkin';
+  if(h){
+    const stamp=reading?.updated||h.checked;
+    const time=Date.parse(stamp);
+    const when=Number.isFinite(time)?new Date(time).toLocaleString('nl-NL',{timeZone:'Europe/Amsterdam',...(new Date(time).toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'})!==d.day?{day:'numeric',month:'short'}:{}),hour:'2-digit',minute:'2-digit'}):'';
+    if(offline)note=cached?'Offline · laatst '+when:'Offline · geen meting';
+    else if(h.connection==='denied')note='Controleer koppeling';
+    else if(reading?.status==='ok')note='HA · '+(reading.updated?'bijgewerkt ':'gelezen ')+when;
+    else if(reading?.status==='ambiguous')note='Kies een sensor';
+    else if(reading?.status==='unavailable')note='Sensor niet beschikbaar';
+    else note=value==null?'Geen sensor gevonden':'Andere invoer';
+    action=h.connection==='denied'?'source:home':'health-detail:'+key;
+  }
+  return btn(action,'<span>'+icon(k)+label+'</span><strong>'+(typeof value==='string'?value:num(value))+' <small>'+(value!=null?unit:'')+'</small></strong>'+(note?'<sub class="healthNote">'+esc(note)+'</sub>':''),'metric panel tint'+i);
+}
+function healthDetail(key){
+  const h=state.daily.health,r=h.fields[key];
+  const status=h.connection==='offline'?'Geen verbinding. Een eerdere meting telt niet mee voor het dagadvies.':
+    r.status==='ambiguous'?'Er zijn meerdere mogelijke sensoren. Kies je eigen sensor bij Dagdashboard.':
+    r.status==='unavailable'?'De sensor geeft geen bruikbare waarde. Controleer de status en eenheid.':
+    r.status==='missing'?'Geen eenduidige sensor gevonden. Koppel er zo nodig zelf een bij Dagdashboard.':
+    'Rechtstreeks uit Home Assistant via '+(h.connection==='live'?'WebSocket.':'REST.');
+  show(metricLabel[key],'<p>'+esc(status)+'</p><div class="haDetail">'+(r?.id?line('Entiteit',r.id):'')+
+    (r?.updated?line('Sensor bijgewerkt',new Date(r.updated).toLocaleString('nl-NL',{timeZone:'Europe/Amsterdam'})):'')+
+    btn('page:house','Home Assistant','primary')+' '+btn('checkin','Check-in','soft')+'</div>');
+}
+let readingHealth=false;
+async function refreshHealth(){
+  if(readingHealth||!state?.daily.health||page!=='home'||document.hidden||modal.open)return;
+  const previous=state;
+  readingHealth=true;
+  try{
+    const daily=await api('/ui/health-now');
+    if(state!==previous||page!=='home'||modal.open)return;
+    if(daily.day!==state.daily.day||!daily.health)return await load();
+    const {checked,...before}=state.daily.health,{checked:now,...after}=daily.health;
+    if(JSON.stringify(before)!==JSON.stringify(after)||$('#atlasOffline')){
+      state.daily=daily;
+      Object.assign(state.days.find(x=>x.date===daily.day),{steps:daily.context.steps,sleepMinutes:daily.context.sleepMinutes,bodyBattery:daily.context.bodyBattery});
+      render();
+    }
+  }catch{
+    if(state===previous&&page==='home'&&!$('#atlasOffline')){
+      const area=$('.metrics');
+      if(!area)return;
+      area.insertAdjacentHTML('beforebegin','<p class="notice" id="atlasOffline">Atlas is niet bereikbaar. Je ziet het laatst geladen overzicht.</p>');
+      for(const note of document.querySelectorAll('.healthNote'))note.textContent='Offline · '+note.textContent;
+    }
+  }finally{readingHealth=false;}
+}
+setInterval(refreshHealth,5000);
+document.addEventListener('visibilitychange',refreshHealth);

@@ -81,8 +81,8 @@ function hero(force=false){
 }
 function homePage(){
   const {daily:d,year:y}=state,c=d.context;
-  const metrics=[['bolt','Body Battery',c.bodyBattery,'%'],['moon','Slaap',c.sleepMinutes==null?null:Math.floor(c.sleepMinutes/60)+'u '+c.sleepMinutes%60+'m',''],['steps','Stappen',c.steps,''],['calendar','Gepland',c.busyMinutes,'min']];
-  const m=metrics.map(([k,label,value,unit],i)=>btn('checkin','<span>'+icon(k)+label+'</span><strong>'+(typeof value==='string'?value:num(value))+' <small>'+(value!=null?unit:'')+'</small></strong>','metric panel tint'+i)).join('');
+  const metrics=[['bolt','Body Battery',c.bodyBattery,'%'],['moon','Slaap',c.sleepMinutes,''],['steps','Stappen',c.steps,''],['calendar','Gepland',c.busyMinutes,'min']];
+  const m=metrics.map(([k,label,value,unit],i)=>liveTile(d,k,label,value,unit,i)).join('');
   let hint=d.lighter?'Rustig aan vandaag. Je energie of slaap geeft aanleiding om alleen een lichte taak voor te stellen.':
     d.week.knownDays===0?'Koppel je agenda om je weekdoelen af te stemmen op je vrije tijd.':
     'Je agenda bevat '+num(d.week.busyMinutes/60)+' uur aan afspraken deze week. '+(d.week.mode==='busy'?'Je weekdoelen zijn verlaagd.':d.week.mode==='quiet'?'Je weekdoelen staan op de ruime stand.':'Je weekdoelen staan op de normale stand.');
@@ -195,15 +195,16 @@ async function action(a){
   if(cmd.startsWith('ha-'))return haAction(cmd,arg);
   if(cmd.startsWith('cal-'))return agendaAction(cmd,arg);
   switch(cmd){
+    case 'health-detail':return healthDetail(arg);
     case 'trend':trend=arg;render();return;
     case 'close':modal.close();return;
-    case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);return;
+    case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);if(arg==='home'&&!demo)await load();return;
     case 'logout':await api('/ui/logout',{});sessionStorage.removeItem('atlas');page='home';chosen='';login();return;
     case 'fold':set('card',card()==='open'?'compact':'open');render();return;
     case 'date':show('Kies een dag','<form id="date"><input type="date" name="date" required min="2000-01-03" max="2099-12-27" value="'+d.day+'"><button class="primary">Bekijken</button> '+btn('pick:'+state.now,'Vandaag','soft')+'</form>');return;
     case 'shift':case 'pick':chosen=cmd==='shift'?dayadd(d.day,Number(arg)):arg;modal.close();await load();return;
     case 'explain':show('Waar komt dit advies vandaan?','<p>Atlas heeft voor '+d.week.knownDays+' van de 7 dagen agendagegevens. De drukte bepaalt je weekdoelen. Je eigen energie heeft voorrang op Body Battery en slaap.</p><p>Dit advies gebruikt regels en eerdere keuzes. Bij lage energie krijg je hooguit één lichte suggestie.</p>');return;
-    case 'checkin':show('Check-in · '+date(d.day,{day:'numeric',month:'short'}),'<p>Vul alleen aan wat je wilt corrigeren. Een leeg veld herstelt de gekoppelde waarde.</p><form id="context">'+
+    case 'checkin':show('Check-in · '+date(d.day,{day:'numeric',month:'short'}),'<p>Home Assistant-metingen krijgen vandaag voorrang. Een leeg veld wist je handmatige invoer.</p><form id="context">'+
       ['energy','bodyBattery','sleepMinutes','busyMinutes','steps'].map((k,i)=>input(k,['Eigen energie (0–100)','Body Battery (0–100)','Slaap in minuten','Bezette minuten','Stappen'][i],d.overrides?.[k],[100,100,1440,1440,1000000][i])).join('')+'<button class="primary">Check-in opslaan</button></form>');return;
     case 'task':{
       const r=d.week.routines.find(x=>x.id===arg),done=d.current.some(x=>x.routine===arg&&x.action==='done');

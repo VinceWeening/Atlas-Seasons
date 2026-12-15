@@ -97,8 +97,15 @@ export function open(file,settings) {
         score:history.length<4?null:Math.round(100*(positive+2)/(weight+4))};
     });
   }
-  function today(d) {
+  function today(d,health) {
     const p=plan(d), info=context(d), c=settings();
+    if(health){
+      for(const field of ['bodyBattery','sleepMinutes','steps']){
+        const metric=health.fields[field];
+        if(metric?.status==='ok'&&['live','rest'].includes(health.connection))info[field]=metric.value;
+        else if(metric?.status!=='missing'||storage.daily(d).home?.[field]!=null)delete info[field];
+      }
+    }
     const reasons=[];
     if(info.energy!=null) {
       if(info.energy<=c.lowEnergy) reasons.push('low_energy');
@@ -117,7 +124,7 @@ export function open(file,settings) {
       (!lighter || (r.effort??2)<=1));
     if(c.personalize!==false) candidates.sort((a,b)=>score(b)-score(a));
     const suggestions=candidates.slice(0,lighter?1:3).map(r=>r.id);
-    return {version:'0.5.0',metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
+    return {version:'0.5.1',health,metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
       accepted:current.filter(x=>x.action==='accept').map(x=>x.routine),
       insights,personalize:c.personalize!==false};
   }

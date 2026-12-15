@@ -1,10 +1,10 @@
-# Atlas Seasons · 0.5.0
+# Atlas Seasons · 0.5.1
 
 Persoonlijk dagdashboard voor één gebruiker met routines, seizoensstatistieken en optionele datakoppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
 ## ZimaOS en bestaande gegevens
 
-Voer na een Git-update op de laptop `node zima.js gebruiker@server` uit. De starter werkt ondersteunde versies 0.3.0 t/m 0.4.1 eenmalig bij, bewaart de oude map als back-up en opent een SSH-tunnel. Gebruik http://127.0.0.1:8794 zolang deze terminal open is.
+Voer na een Git-update op de laptop `node zima.js gebruiker@server` uit. De starter werkt ondersteunde versies 0.3.0 t/m 0.5.0 eenmalig bij, bewaart de oude map als back-up en opent een SSH-tunnel. Gebruik http://127.0.0.1:8794 zolang deze terminal open is.
 
 ### Home Assistant
 
@@ -12,11 +12,13 @@ Ga naar Koppelingen → Home Assistant. Zet de koppeling aan, gebruik het basisa
 
 - Het overzicht bevat entiteiten met een toegankelijke toestand. Een WebSocket brengt wijzigingen binnen, de pagina ververst elke drie seconden. Als dit niet lukt gebruikt Atlas periodiek REST. Ruimte en apparaat zijn afhankelijk van de beschikbare registers. Vernieuwen haalt ook nieuwe registergegevens op.
 - **Historie beheren** bewaart na toestemming getallen en een aantal aan/uit-statussen per categorie, ook van latere toevoegingen. De lokale database bewaart één meetpunt per kwartier, maximaal 30 dagen bij actieve opschoning. Back-ups hebben hun eigen levensduur. Uitsluiten stopt nieuwe opslag per entiteit. Camera’s krijgen geen categoriehistorie. Grafieken kunnen op verzoek de laatste 24 uur uit Home Assistant tonen.
+- **Vandaag** en /v1/day lezen bij ingeschakelde Home Assistant automatisch de actuele Body Battery, stappen en slaapduur uit herkenbare sensoren. Live waarden krijgen voorrang op ingevoerde getallen. Bij meerdere kandidaten kies je zelf via Dagdashboard. Een eigen energiescore blijft bepalend voor het advies. Een klik op een meetwaarde toont de sensor en het tijdstip.
+- Het actieve dashboard controleert elke vijf seconden op wijzigingen. Bij netwerkuitval blijft de laatste meting van vandaag in het geheugen zichtbaar als offline, buiten het advies. Een ongeldig token, een herstart of een nieuwe dag wist die terugval. De tijd op de tegel is de door Home Assistant gemelde update of, als die ontbreekt, het uitleesmoment. Het horloge kan langer geleden gesynchroniseerd zijn.
 - **Dagdashboard** behoudt de handmatige koppeling voor je eigen stappen, slaap en andere dagwaarden. Deze selectie blijft als dagstatistiek in Wrapped bewaard. Een adreswijziging wist de selectie en categorievoorkeuren.
 
 ### Agenda’s en abonnementen
 
-Open Koppelingen → Agenda’s en abonnementen. Google-agenda’s kiezen vraagt de extra Google-toestemming calendar.calendarlist.readonly. Verbind zo nodig Google opnieuw met Agenda actief. Agenda’s die je selecteert bepalen samen je bezette tijd. Gmail behoudt zijn eigen keuze.
+Open Koppelingen → Agenda’s en abonnementen. Je beschikbare Google-agenda’s verschijnen automatisch bij een actieve Google Calendar-koppeling met de juiste rechten. Klik op een agenda om de bezette tijdvakken voor de komende 15 dagen op te vragen. Alleen aangevinkte agenda’s tellen mee. Google-agenda’s kiezen vraagt de extra Google-toestemming calendar.calendarlist.readonly. Verbind zo nodig Google opnieuw met Agenda actief. Agenda’s die je selecteert bepalen samen je bezette tijd. Gmail behoudt zijn eigen keuze.
 
 Voeg maximaal 12 webcal- of HTTPS-links toe. Alleen HTTPS op de standaardpoort met een publiek bereikbaar IPv4-adres, maximaal 4 MB per kalender. De geheime URL staat in data/sources.json en dus ook in back-ups. Alleen bekijken haalt de kalender op verzoek op. **Meetellen** activeert automatisch verversen met de andere planningsbronnen. Bij een onbereikbare planningsbron mislukt de gecombineerde synchronisatie. Controleer dan de betrokken kalender en schakel meetellen zo nodig uit.
 

@@ -127,3 +127,57 @@ test('Google calendar list supports primary and pagination',async t=>{
   });
   assert.deepEqual((await googleList(c)).map(x=>x.id),['primary','work']);
 });
+
+test('Live body battery skips high/low summaries, respects a zero, avoids guessing and recomputes advice',async t=>{
+  const {detectHealth,liveHealth}=await import('./collect/home.js');
+  const cfg=structuredClone(homeConfig);
+  const battery=normalize({entity_id:'sensor.garmin_body_battery_most_recent',state:'0',attributes:{unit_of_measurement:'%'}});
+  const sensors=[battery,normalize({entity_id:'sensor.body_battery_highest',state:'90'}),
+    normalize({entity_id:'sensor.body_battery_charged',state:'60'}),
+    normalize({entity_id:'sensor.sleep_duration',state:'25200',attributes:{unit_of_measurement:'s'}}),normalize(steps)];
+  const detect=()=>detectHealth(cfg,sensors);
+  assert.equal(detect().bodyBattery.value,0);
+  assert.equal(detect().sleepMinutes.value,420);
+  assert.equal(detect().steps.value,0);
+  const d=db(t),date='2026-12-15';
+  d.update(date,{bodyBattery:88});
+  let error;
+  const live=liveHealth({view:async()=>{if(error)throw Error(error);return {items:sensors,live:true};}});
+  const report=d.today(date,await live(cfg,date));
+  assert.equal(report.context.bodyBattery,0);
+  assert.ok(report.reasons.includes('low_battery'));
+  assert.deepEqual(d.storage.daily(date),{});
+  error='offline';
+  const fallback=await live(cfg,date);
+  assert.equal(fallback.connection,'offline');
+  assert.equal(fallback.fields.bodyBattery.value,0);
+  assert.equal(d.today(date,fallback).lighter,false);
+  assert.equal((await live(cfg,'2026-12-16')).fields.bodyBattery,undefined);
+  error=undefined;
+  battery.value=74;
+  assert.equal((await live(cfg,date)).fields.bodyBattery.value,74);
+  error='HTTP 401';
+  assert.deepEqual((await live(cfg,date)).fields,{});
+  sensors.push(normalize({entity_id:'sensor.other_body_battery',state:'50'}));
+  assert.equal(detect().bodyBattery.status,'ambiguous');
+  cfg.entities.bodyBattery=battery.id;
+  assert.equal(detect().bodyBattery.value,74);
+  cfg.excluded=[battery.id];
+  assert.equal(detect().bodyBattery.status,'unavailable');
+});
+
+test('Individual Google calendar preview only returns time blocks and leaves the selection alone',async t=>{
+  const {googleTimes}=await import('./collect/agenda.js');
+  const c=structuredClone(defaults);
+  c.google={clientId:'example',clientSecret:'unit'};
+  save('oauth-google',{client_id:'example',refresh_token:'example'});
+  t.mock.method(global,'fetch',async(url,options)=>{
+    if(url.endsWith('/token'))return Response.json({access_token:'test',expires_in:3600});
+    assert.equal(JSON.parse(options.body).items[0].id,'work');
+    return Response.json({calendars:{work:{busy:[{start:'2026-12-15T10:00Z',end:'2026-12-15T11:00Z',title:'private'}]}}});
+  });
+  const rows=await googleTimes(c,'work');
+  assert.equal(rows[0].end-rows[0].start,3600000);
+  assert.deepEqual(Object.keys(rows[0]),['start','end']);
+  assert.deepEqual(c.calendar.ids,['primary']);
+});

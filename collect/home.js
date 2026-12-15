@@ -42,7 +42,7 @@ export function normalize(raw){
 }
 export async function states(c){
   const {url,headers}=homeHeaders(c);
-  const data=await get(url,{headers});
+  const data=await get(url,{headers,signal:AbortSignal.timeout(4500)});
   ensure(Array.isArray(data));
   return data.map(normalize).filter(Boolean);
 }
@@ -55,7 +55,8 @@ export async function home(c,today){
   for(const [key,id] of Object.entries(cfg.entities||{})){
     ensure(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(key)&&/^sensor\.[a-zA-Z0-9_]+$/.test(id),'home_mapping');
     const x=lookup.get(id);
-    if(x?.value!=null&&!cfg.excluded?.includes(id))metrics[key]=x.value;
+    const value=measures.includes(key)?healthValue(x,key,true):x?.value;
+    if(value!=null&&!cfg.excluded?.includes(id))metrics[key]=value;
   }
   for(const x of items)if(selected(cfg,x)&&x.value!=null)samples.push([x.id,x.value,x.unit]);
   return {origin:originKey(cfg),snapshot:Object.keys(metrics).length?{[today]:metrics}:{},samples,discovered:items.length};
@@ -80,7 +81,7 @@ export function inventory(Socket=WebSocket){
   let connection;
   function reset(){
     const prev=connection;connection=null;
-    if(prev){clearTimeout(prev.idle);clearTimeout(prev.timeout);prev.socket?.close();}
+    if(prev){clearTimeout(prev.idle);clearTimeout(prev.timeout);clearInterval(prev.heartbeat);prev.socket?.close();}
   }
   function connect(s,c){
     if(s.socket||Date.now()<s.retry)return;
@@ -88,7 +89,14 @@ export function inventory(Socket=WebSocket){
     const ws=s.socket=new Socket(url);
     const send=m=>ws.send(JSON.stringify(m));
     s.timeout=setTimeout(()=>{if(!s.live)ws.close();},10000).unref();
+    let waiting=false,ping=10;
+    s.heartbeat=setInterval(()=>{
+      if(!s.live)return;
+      if(waiting||ws.readyState!==1){ws.close();return;}
+      waiting=true;send({type:'ping',id:++ping});
+    },10000).unref();
     ws.onclose=()=>{
+      clearInterval(s.heartbeat);
       clearTimeout(s.timeout);
       s.live=false;s.socket=null;s.retry=Date.now()+30000;s.timestamp=0;s.rev++;
     };
@@ -97,6 +105,7 @@ export function inventory(Socket=WebSocket){
       if(connection!==s||ws!==s.socket)return;
       try{
         const m=JSON.parse(e.data);
+        if(m.type==='pong'&&m.id===ping)waiting=false;
         if(m.type==='auth_required')send({type:'auth',access_token:c.token.trim()});
         if(m.type==='auth_invalid')ws.close();
         if(m.type==='auth_ok'){
@@ -130,7 +139,8 @@ export function inventory(Socket=WebSocket){
       s.loading??=states(c).finally(()=>{s.loading=null;});
       const items=await s.loading;
       ensure(s===connection,'config');
-      if(!s.live){s.items=new Map(items.map(x=>[x.id,x]));s.timestamp=Date.now();s.rev++;}
+      if(!s.live){s.items=new Map(items.map(x=>[x.id,x]));s.rev++;}
+      s.timestamp=Date.now();
     }
     try{connect(s,c);}catch{s.retry=Date.now()+30000;s.socket=null;}
     const items=[...s.items.values()].map(x=>{
@@ -140,4 +150,64 @@ export function inventory(Socket=WebSocket){
     return {items,live:s.live,registry:!!(s.entities&&s.devices&&s.areas),rev:s.rev};
   }
   return {view,reset};
+}
+
+// Current readings are deliberately separate from opt-in long-term history.
+const measures=['bodyBattery','steps','sleepMinutes'];
+function matches(item,key){
+  const words=(item.id.slice(7)+' '+item.name).toLowerCase().replace(/[^a-z0-9]+/g,' ');
+  if(/\b(yesterday|gisteren|weekly|monthly|average|avg|max|min|minimum|maximum|highest|lowest|high|low|goal|doel|target|gemiddeld|hoogste|laagste|charged|drained|opgeladen|verbruikt|change|delta|gain|loss|forecast|start|end|rest|recovery)\b/.test(words))return false;
+  if(key==='bodyBattery')return /\bbody ?battery\b/.test(words)&&!/(charge|drain|during|waking|bedtime|sleep|difference|stress|nap|wake|midnight)/.test(words);
+  if(key==='steps')return /\b(steps|stappen|step count)\b/.test(words)&&!/(distance|remaining|rate|cadence|per minute|floors|left|last hour|calorie)/.test(words);
+  return /\b(sleep duration|sleep time|total sleep|slaapduur|slaaptijd|totale slaap)\b/.test(words)&&!/(light|deep|rem |awake|score|diepe|lichte|quality|need|debt|nap)/.test(words);
+}
+export function healthValue(x,key,explicit=false){
+  if(x?.value==null)return null;
+  let v=x.value;
+  const u=x.unit.toLowerCase().trim();
+  if(key==='sleepMinutes'){
+    if(['s','sec','seconds','seconden'].includes(u))v=Math.round(v/60);
+    else if(['h','hr','hours','uur'].includes(u))v=Math.round(v*60);
+    else if(!['min','m','minutes','minuten'].includes(u)&&!(explicit&&!u))return null;
+  }
+  if(key==='bodyBattery'&&u&&!['%','points','pts','punten','percent'].includes(u))return null;
+  if(key==='steps'&&u&&!['steps','stappen','step','count'].includes(u))return null;
+  return Number.isInteger(v)&&v>=0&&v<={steps:1000000,bodyBattery:100,sleepMinutes:1440}[key]?v:null;
+}
+export function detectHealth(cfg,items){
+  const fields={};
+  const sensors=items.filter(x=>x.domain==='sensor'&&!cfg.excluded?.includes(x.id));
+  for(const key of measures){
+    const pinned=cfg.entities?.[key];
+    const options=sensors.filter(x=>pinned?x.id===pinned:matches(x,key));
+    if(options.length!==1){
+      fields[key]={status:options.length?'ambiguous':pinned?'unavailable':'missing'};
+      continue;
+    }
+    const x=options[0],value=healthValue(x,key,!!pinned);
+    fields[key]={status:value==null?'unavailable':'ok',value,id:x.id,updated:x.updated};
+  }
+  return fields;
+}
+export function liveHealth(hub){
+  let last,key;
+  return async (cfg,today)=>{
+    const signature=JSON.stringify([today,cfg]);
+    if(signature!==key){key=signature;last=null;}
+    if(!cfg?.enabled)return;
+    try{
+      const data=await hub.view(cfg);
+      if(signature!==key)return;
+      const fields=detectHealth(cfg,data.items);
+      const checked=new Date().toISOString();
+      last={checked,fields};
+      return {...last,connection:data.live?'live':'rest'};
+    }catch(e){
+      if(signature!==key)return;
+      if(['HTTP 401','HTTP 403','home_token','home_url'].includes(e.message)){
+        last=null;return {connection:'denied',fields:{}};
+      }
+      return {connection:'offline',fields:last?.fields||{},checked:last?.checked};
+    }
+  };
 }

@@ -1,8 +1,8 @@
 import {readFileSync} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import {settings,read,save,authorize,defaults} from './collect/settings.js';
-import {agendaInfo,editAgenda,googleList,feeds,readFeed} from './collect/agenda.js';
-import {inventory,categories,entityId,originKey,pastDay,selected} from './collect/home.js';
+import {googleTimes,agendaInfo,editAgenda,googleList,feeds,readFeed} from './collect/agenda.js';
+import {liveHealth,inventory,categories,entityId,originKey,pastDay,selected} from './collect/home.js';
 import {sensorIds} from './collect/providers.js';
 import {check,local,day} from './store.js';
 
@@ -48,6 +48,13 @@ function edited(name,input){
 }
 export function dashboard(store,sync,mode){
   const hub=inventory();
+  const current=liveHealth(hub);
+  async function dayReport(d){
+    if(mode==='demo'||d!==local()[0])return store.today(d);
+    let cfg;
+    try{cfg=settings().home;}catch{return store.today(d,{connection:'denied',fields:{}});}
+    return store.today(d,await current(cfg,d));
+  }
   const sessions=new Map(),pending=new Map();
   function valid(token){
     for(const [k,end] of sessions)if(end<Date.now())sessions.delete(k);
@@ -82,12 +89,16 @@ export function dashboard(store,sync,mode){
       save('pair',{});const id=nonce();sessions.set(id,Date.now()+43200000);send({id});return true;
     }
     if(route==='POST logout'){sessions.delete(token);pending.delete(token);send({ok:true});return true;}
+    if(route==='GET health-now'){
+      const d=local()[0],daily=await dayReport(d);
+      daily.overrides=store.manual(d);send(daily);return true;
+    }
     if(route==='GET overview'){
       const now=local()[0],d=day(url.searchParams.get('date')||now);
-      const daily=store.today(d);
+      const daily=await dayReport(d);
       const days=Array.from({length:7},(_,i)=>{
         const date=new Date(Date.parse(daily.week.week)+86400000*i).toISOString().slice(0,10);
-        const item=store.today(date);
+        const item=date===d?daily:store.today(date);
         return {date,steps:item.context.steps,sleepMinutes:item.context.sleepMinutes,bodyBattery:item.context.bodyBattery,busy:item.context.busyMinutes,done:item.current.filter(x=>x.action==='done').length};
       });
       daily.overrides=store.manual(d);send({now,daily,days,year:store.wrapped(d.slice(0,4)),status:sync.status()});return true;
@@ -96,6 +107,11 @@ export function dashboard(store,sync,mode){
     if(route==='GET google-list'){
       try{send({items:await googleList(settings())});}
       catch{check(false,'Verbind Google opnieuw met Agenda ingeschakeld om de lijst te lezen. Bestaande keuzes blijven behouden.',502);}
+      return true;
+    }
+    if(route==='POST google-times'){
+      try{send({events:await googleTimes(settings(),b.id)});}
+      catch{check(false,'Deze agenda geeft geen bezette tijden door. Controleer je Google-rechten.',502);}
       return true;
     }
     if(route==='GET feed'){
@@ -171,5 +187,5 @@ export function dashboard(store,sync,mode){
     }
     check(false,'Onbekende route',404);
   }
-  return {handle,valid,close:hub.reset};
+  return {handle,valid,dayReport,close:hub.reset};
 }
