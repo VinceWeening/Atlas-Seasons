@@ -1,7 +1,7 @@
 import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
-const revision='a1dadb284698a23039a5c14eaf9dd94ea331f691';
+const revision='1eedcc72013d5578fc3a1eddc42b41bf20695229';
 const digest='7dd36464a172be5dbbd2e27110a9787a5f5282afaefcc5f20c6a1a96e7a078c9';
 
 // Run on the host. Only upgrade known older releases.
