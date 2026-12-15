@@ -1,11 +1,15 @@
 import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
-const revision='45091605ebd1044952e76960781e7aead60caf78';
-const digest='e1bd29e7008c525d59309d05a93be0c3ef8be21b3ac428a26cb5e97a67880fa2';
+// Deze vier regels worden door release.js bijgewerkt.
+const version='0.5.3';
+const older='0.3.0|0.3.1|0.4.0|0.4.1|0.5.0|0.5.1|0.5.2';
+const revision='8877a6c69a61ad026587054debd22487b8b29cec';
+const digest='2d7fec4c390101c0eb159f2d308678258f6bebdcff4b987b9ab7090e4fa37410';
 
 // Run on the host. Only upgrade known older releases.
 // Never send secrets to GitHub or copy the server database to the laptop.
+export {version};
 export const remote=`
 set -eu
 sudo -v
@@ -13,8 +17,8 @@ atlas() { sudo docker exec -w /seasons/app atlas-seasons node "$@"; }
 version=$(atlas -p 'require("./package.json").version')
 echo "Atlas Seasons op ZimaOS: $version"
 case "$version" in
-  0.3.0|0.3.1|0.4.0|0.4.1|0.5.0|0.5.1|0.5.2)
-    echo 'Eenmalige update naar 0.5.3 met behoud van data en back-up.'
+  ${older})
+    echo 'Update naar ${version} met behoud van data en back-up.'
     umask 077
     tmp=$(mktemp -d /tmp/atlas-online.XXXXXX)
     trap 'rm -f "$tmp/update.sh"; rmdir "$tmp"' EXIT
@@ -23,6 +27,7 @@ case "$version" in
     [ "\${actual%% *}" = '${digest}' ] || { echo 'Controle updatebestand mislukt'; exit 1; }
     sudo sh "$tmp/update.sh" '${revision}'
     ;;
+  ${version}) echo 'Je hebt de nieuwste versie.' ;;
   *) echo 'Geen automatische update voor deze versie.' ;;
 esac
 atlas client.js sources | grep -q '"configError": false' || { echo 'Controle van de broninstellingen mislukt.'; exit 1; }
@@ -48,7 +53,7 @@ export function sshArgs(target='Vince@ZimaOS'){
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
     const args=sshArgs(process.argv[2]);
-    console.log('Atlas Online via SSH. Oudere versies 0.3.0, 0.3.1, 0.4.0, 0.4.1, 0.5.0, 0.5.1 en 0.5.2 worden bijgewerkt.');
+    console.log('Atlas Seasons '+version+' op ZimaOS. Een oudere versie wordt eerst bijgewerkt.');
     const ssh=spawn('ssh',args,{stdio:'inherit'});
     ssh.on('error',()=>{console.error('Controleer of OpenSSH Client op deze pc is geïnstalleerd.');process.exitCode=1;});
     ssh.on('exit',code=>{

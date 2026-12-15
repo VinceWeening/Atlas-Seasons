@@ -2,6 +2,7 @@ import {tables} from './collect/storage.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 
+export const version=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version;
 export function check(ok, message, status=400) {
   if (!ok) throw Object.assign(new Error(message), {status});
 }
@@ -124,7 +125,7 @@ export function open(file,settings) {
       (!lighter || (r.effort??2)<=1));
     if(c.personalize!==false) candidates.sort((a,b)=>score(b)-score(a));
     const suggestions=candidates.slice(0,lighter?1:3).map(r=>r.id);
-    return {version:'0.5.3',health,metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
+    return {version,health,metrics:storage.daily(d),day:d,context:info,lighter,reasons,week:p,current,suggestions,
       accepted:current.filter(x=>x.action==='accept').map(x=>x.routine),
       insights,personalize:c.personalize!==false};
   }

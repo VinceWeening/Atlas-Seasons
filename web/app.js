@@ -2,6 +2,7 @@
 const mode=document.documentElement.dataset.mode;
 const demo=mode==='demo';
 const localMode=mode==='local';
+const tail=!demo&&!localMode&&location.hostname.endsWith('.ts.net');
 const $=s=>document.querySelector(s), root=$('#app'), modal=$('#modal');
 const paths={
  home:'M3 10 12 3 21 10V20H15V14H9V20H3Z',quest:'M5 22V3M5 4Q9 1 13 4T21 4V14Q17 17 13 14T5 14',
@@ -40,12 +41,25 @@ function toast(msg){
   clearTimeout(timer);$('#toast').textContent=msg;$('#toast').className='show';
   timer=setTimeout(()=>$('#toast').className='',4000);
 }
-async function api(path,body){
+// Via het Tailscale-adres herkent de server je account. Lukt dat niet, dan volgt het codescherm.
+async function tailscale(){
+  if(!tail)return false;
+  try{
+    const res=await fetch('/ui/tailscale',{method:'POST',headers:{'content-type':'application/json'},body:'{}',redirect:'error'});
+    if(!res.ok)return false;
+    sessionStorage.atlas=(await res.json()).id;return true;
+  }catch{return false;}
+}
+async function api(path,body,retry=true){
   const res=await fetch(path,{headers:{authorization:'Bearer '+(demo?'demo':sessionStorage.atlas||''),'content-type':'application/json'},
     method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'error'});
   const data=await res.json();
   if(!res.ok){
-    if(res.status===401){sessionStorage.removeItem('atlas');login();}
+    if(res.status===401){
+      sessionStorage.removeItem('atlas');
+      if(retry&&path!=='/ui/pair'&&await tailscale())return api(path,body,false);
+      login();
+    }
     throw Error(data.error||'Kon de aanvraag niet verwerken');
   }
   return data;
@@ -53,7 +67,7 @@ async function api(path,body){
 function login(){
   page='home';inventoryData=null;clearSchedule();modal.close();state=null;config=null;
   const helpText=localMode?'De code staat in het terminalvenster op deze pc. Druk daar op Enter voor een nieuwe code.':mode==='zima'?'Voer op de ZimaOS-host uit <code>sudo docker exec atlas-seasons node pair.js</code>':'Open een tweede terminal in dezelfde projectmap met dezelfde DATA_DIR en voer <code>node pair.js</code> uit.';
-  root.innerHTML='<main class="login"><div class="signin">'+art+'<div class="brand">'+logo+'Atlas <em>Seasons</em></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas '+icon('right')+'</button><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details></form></div></main>';
+  root.innerHTML='<main class="login"><div class="signin">'+art+'<div class="brand">'+logo+'Atlas <em>Seasons</em></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas '+icon('right')+'</button><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details>'+(tail?'<button type="button" class="soft" data-act="tailscale">Open met Tailscale</button>':'')+'</form></div></main>';
 }
 async function load(){
   const req=++serial;
@@ -205,6 +219,7 @@ async function action(a){
     case 'trend':trend=arg;render();return;
     case 'close':modal.close();return;
     case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);if(arg==='home'&&!demo)await load();return;
+    case 'tailscale':if(await tailscale())await load();else toast('Dit Tailscale-account heeft geen toegang.');return;
     case 'logout':await api('/ui/logout',{});sessionStorage.removeItem('atlas');page='home';chosen='';login();return;
     case 'fold':set('card',card()==='open'?'compact':'open');render();return;
     case 'date':show('Kies een dag','<form id="date"><input type="date" name="date" required min="2000-01-03" max="2099-12-27" value="'+d.day+'"><button class="primary">Bekijken</button> '+btn('pick:'+state.now,'Vandaag','soft')+'</form>');return;
@@ -281,5 +296,5 @@ document.addEventListener('submit',async ev=>{
   finally{if(submit)submit.disabled=false;}
 });
 modal.addEventListener('close',()=>{if(!modal.open)modal.replaceChildren();});
-if(demo||sessionStorage.atlas)load().catch(e=>{login();error(e);});else login();
+(async()=>{if(demo||sessionStorage.atlas||await tailscale())await load();else login();})().catch(e=>{login();error(e);});
 setInterval(()=>{if(state&&!document.hidden&&!modal.open&&(page==='link'||page==='home'))load().catch(error);},30000);

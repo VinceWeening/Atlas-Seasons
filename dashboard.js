@@ -6,8 +6,8 @@ import {healthOptions,liveHealth,inventory,categories,entityId,originKey,pastDay
 import {midnight,sensorIds,shift} from './collect/providers.js';
 import {check,local,day} from './store.js';
 
-const files=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/home.js','home.js'],['/agenda.js','agenda.js'],['/art.js','art.js']]);
-const types={html:'text/html',css:'text/css',js:'text/javascript'};
+const files=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/home.js','home.js'],['/agenda.js','agenda.js'],['/art.js','art.js'],['/apple-touch-icon.png','apple-touch-icon.png']]);
+const types={html:'text/html',css:'text/css',js:'text/javascript',png:'image/png'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
 function visible(){
@@ -67,13 +67,15 @@ export function dashboard(store,sync,mode){
     res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
     if(req.method==='GET'&&files.has(path)){
       const file=files.get(path);
-      res.setHeader('content-type',types[file.split('.')[1]]+'; charset=utf-8');
+      const type=types[file.split('.')[1]];
+      if(type==='image/png'){res.setHeader('content-type',type);res.end(readFileSync(new URL('./web/'+file,import.meta.url)));return true;}
+      res.setHeader('content-type',type+'; charset=utf-8');
       const content=readFileSync(new URL('./web/'+file,import.meta.url),'utf8');
       res.end(file==='index.html'?content.replace('<html lang="nl">','<html lang="nl" data-mode="'+mode+'">'):content);return true;
     }
     if(!path.startsWith('/ui/'))return false;
     const token=req.headers.authorization?.replace(/^Bearer /,'');
-    if(path!=='/ui/pair')check(valid(token),'Meld je opnieuw aan',401);
+    if(!['/ui/pair','/ui/tailscale'].includes(path))check(valid(token),'Meld je opnieuw aan',401);
     let b={};
     if(req.method==='POST'){
       check(req.headers['content-type']?.split(';')[0]==='application/json','JSON vereist',415);
@@ -87,6 +89,13 @@ export function dashboard(store,sync,mode){
       const pair=read('pair');
       check(pair?.until>Date.now()&&typeof b.code==='string'&&pair.hash===createHash('sha256').update(b.code.trim()).digest('hex'),'Ongeldige of verlopen code',401);
       save('pair',{});const id=nonce();sessions.set(id,Date.now()+43200000);send({id});return true;
+    }
+    if(route==='POST tailscale'){
+      // Tailscale Serve zet deze header zelf en verwijdert een meegestuurde versie.
+      // Staat uit zolang data/access.json geen eigenaar noemt. De container luistert alleen op localhost.
+      const owner=read('access')?.owner;
+      check(!['demo','local'].includes(mode)&&typeof owner==='string'&&owner.includes('@')&&req.headers['tailscale-user-login']===owner,'Niet herkend via Tailscale',401);
+      const id=nonce();sessions.set(id,Date.now()+43200000);send({id});return true;
     }
     if(route==='POST logout'){sessions.delete(token);pending.delete(token);send({ok:true});return true;}
     if(route==='GET health-options'){

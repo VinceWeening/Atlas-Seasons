@@ -1,10 +1,16 @@
-# Atlas Seasons · 0.5.3
+# Atlas Seasons · 0.5.4
 
 Persoonlijk dagdashboard voor één gebruiker met routines, seizoensstatistieken en optionele datakoppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
 ## ZimaOS en bestaande gegevens
 
 Voer na een Git-update op de laptop `node zima.js gebruiker@server` uit. De starter werkt ondersteunde versies 0.3.0 t/m 0.5.2 eenmalig bij, bewaart de oude map als back-up en opent een SSH-tunnel. Gebruik http://127.0.0.1:8794 zolang deze terminal open is.
+
+### Op je telefoon via Tailscale
+
+Zet Tailscale Serve op de ZimaOS-host voor poort 8791, bijvoorbeeld met `tailscale serve --bg --https=13443 http://127.0.0.1:8791`. Gebruik geen Funnel, want dat maakt de app openbaar. Maak daarna `data/access.json` met `{"owner":"jouw Tailscale-login"}`, eigenaar UID 1000 en rechten 600. Op een adres dat eindigt op .ts.net opent Atlas dan zonder code voor precies dat account. Andere accounts zien het codescherm. Zonder dit bestand staat de herkenning uit.
+
+Tailscale Serve zet de accountnaam zelf in de aanvraag. Laat poort 8791 daarom alleen op localhost luisteren: wie rechtstreeks bij die poort kan, kan de naam zelf invullen.
 
 ### Home Assistant
 

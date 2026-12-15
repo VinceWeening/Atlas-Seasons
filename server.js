@@ -5,7 +5,7 @@ import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {open,config,check,local,day} from './store.js';
+import {open,config,check,local,day,version} from './store.js';
 
 export function api(store,key,sync=collector(store.storage),mode='standard') {
   const ui=dashboard(store,sync,mode);
@@ -90,7 +90,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     process.exitCode=1;
   });
   server.listen(port,localRun?'127.0.0.1':process.env.HOST||'127.0.0.1',()=>{
-    console.log('Atlas Seasons v0.5.3 klaar');
+    console.log('Atlas Seasons v'+version+' klaar');
     if(localRun){
       console.log('Lokaal op http://127.0.0.1:'+server.address().port+' | Eigen database, los van ZimaOS.');
       issueCode();

@@ -13,3 +13,4 @@ export.xml
 export.zip
 daily.json
 *.pem
+*.stackdump

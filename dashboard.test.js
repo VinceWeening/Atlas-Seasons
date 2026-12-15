@@ -61,6 +61,38 @@ test('Browser pair, redaction, OAuth, overrides, sensor protection and logout',a
   assert.equal((await call('/v1/day')).status,401);
 });
 
+test('Tailscale opens only for the configured owner and stays off by default',async t=>{
+  const dir=process.env.DATA_DIR??=mkdtempSync(tmpdir()+'/atlas-tail-');
+  const {open,config}=await import('./store.js');
+  const {api}=await import('./server.js');
+  const {save}=await import('./collect/settings.js');
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  async function start(mode){
+    const db=open(':memory:',()=>config('routines.json'));
+    const server=api(db,'unit-key',undefined,mode);
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    t.after(()=>{server.close();db.close();});
+    const base='http://127.0.0.1:'+server.address().port;
+    return (path,headers={},body)=>fetch(base+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',...headers},body});
+  }
+  const owner={'tailscale-user-login':'owner@example.com'};
+  const call=await start('zima');
+  save('access',{});
+  assert.equal((await call('/ui/tailscale',owner,'{}')).status,401);
+  assert.equal((await call('/ui/tailscale',{'tailscale-user-login':'undefined'},'{}')).status,401);
+  save('access',{owner:'owner@example.com'});
+  for(const headers of [{},{'tailscale-user-login':'other@example.com'},{'tailscale-user-login':'owner@example.com, other@example.com'}])
+    assert.equal((await call('/ui/tailscale',headers,'{}')).status,401);
+  assert.equal((await call('/ui/tailscale',{...owner,'content-type':'text/plain'},'{}')).status,415);
+  assert.equal((await call('/ui/settings',owner)).status,401);
+  const {id}=await (await call('/ui/tailscale',owner,'{}')).json();
+  assert.equal((await call('/ui/settings',{authorization:'Bearer '+id})).status,200);
+  assert.equal((await (await start('local'))('/ui/tailscale',owner,'{}')).status,401);
+  const icon=await call('/apple-touch-icon.png');
+  assert.equal(icon.headers.get('content-type'),'image/png');
+  assert.deepEqual([...new Uint8Array(await icon.arrayBuffer())].slice(0,4),[137,80,78,71]);
+});
+
 test('Demo uses disposable data and blocks credentials, sync and pairing',async t=>{
   const {preview}=await import('./demo.js');
   const demo=preview();

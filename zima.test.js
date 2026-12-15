@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {sshArgs} from './zima.js';
+import {sshArgs,version} from './zima.js';
 
 test('SSH binds the dashboard to loopback and rejects option injection',()=>{
   const args=sshArgs();
@@ -38,7 +38,8 @@ test('Simulated SSH host upgrades once, checks integrity and pairs only after va
   assert.match(run('0.5.0').stdout,/UPGRADE/);
   assert.match(run('0.5.1').stdout,/UPGRADE/);
   assert.match(run('0.5.2').stdout,/UPGRADE/);
-  const current=run('0.5.3');
+  assert.match(run('0.5.3').stdout,version==='0.5.3'?/PAIR/:/UPGRADE/);
+  const current=run(version);
   assert.equal(current.status,0);
   assert.doesNotMatch(current.stdout,/UPGRADE/);
   assert.match(current.stdout,/PAIR/);
