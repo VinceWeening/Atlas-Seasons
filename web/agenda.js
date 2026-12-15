@@ -63,7 +63,7 @@ async function agendaSubmit(id,fd){
   return agendaSave(id==='cal-google'?{action:'google',ids:fd.getAll('ids')}:{action:'add',name:fd.get('name'),url:fd.get('url'),busy:fd.has('busy')});
 }
 async function agendaSave(body){
-  await api('/ui/agenda',body);
+  await api('/ui/agenda',body);clearSchedule();
   modal.close();toast('Opgeslagen · je planning wordt bijgewerkt');await load();
 }
 
@@ -80,7 +80,7 @@ function plannerPage(){
 async function plannerLoad(){
   const target=$('#plannerBody'),monday=state.daily.week.week;
   try{
-    const reply=await api('/ui/schedule?date='+monday);
+    const reply=await getSchedule(monday);
     if(!target.isConnected)return;
     const days=Array.from({length:7},(_,i)=>dayadd(monday,i));
     const iso=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'});
@@ -91,8 +91,8 @@ async function plannerLoad(){
       target.innerHTML='<h3>Voeg je eerste agenda toe</h3><p>Koppel Google of plak een iCal-link om hier je afspraken te zien.</p>'+btn('page:agendas','Agenda’s beheren','primary');
       return;
     }
-    target.innerHTML='<div class="planFilter"><select aria-label="Filter op agenda" id="planSource"><option value="">Alle agenda’s</option>'+
-      reply.sources.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+'</option>').join('')+'</select>'+btn('planner-day:all','Hele week','soft')+'</div><div id="planDays" class="week"></div><div id="planRows"></div>'+
+    target.innerHTML='<p>'+reply.sources.length+' agenda’s · '+rows.length+' afspraken deze week · '+reply.sources.filter(s=>s.busy).length+' tellen mee voor je planning</p><div class="planFilter"><select aria-label="Filter op agenda" id="planSource"><option value="">Alle agenda’s</option>'+
+      reply.sources.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+' ('+(s.failed?'fout':s.events.length)+')</option>').join('')+'</select>'+btn('planner-day:all','Hele week','soft')+'</div><div id="planDays" class="week"></div><div id="planRows"></div>'+
       reply.warnings.map(x=>'<p class="planWarning">'+esc(x)+'</p>').join('')+(reply.warnings.length?btn('source:calendar','Google koppelen','soft'):'');
     $('#planSource').onchange=()=>plannerDay(plannerSelected);
     plannerDay('');
@@ -115,5 +115,39 @@ function plannerDay(day){
         const s=sources[e.index],when=e.allDay?'Hele dag':(d>e.first?'00:00':clock(e.start))+' – '+(d<e.last?'24:00':clock(e.end));
         return '<article class="planEvent tone'+e.index%5+'"><time>'+when+'</time><div><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Alleen bekijken')+(e.free?' · Vrij':'')+'</sub></div></article>';
       }).join('')+(byDay[i].length?'':'<p>Geen afspraken gevonden voor deze dag.</p>')+'</div>';
-  }).join('')||'<p>'+(warnings.length?'Geen afspraken ontvangen. Controleer de melding hieronder.':'Geen afspraken gevonden voor deze week.')+'</p>';
+  }).join('')||'<p>'+(sources.some(s=>s.failed)?'Agenda deels onbereikbaar. Controleer de meldingen hieronder.':'Geen afspraken gevonden voor deze week.')+'</p>';
+}
+
+// Share a short-lived request between Today and the full week. Never persist event text.
+let weekRequest;
+function clearSchedule(){weekRequest=null;plannerData=null;}
+function getSchedule(monday){
+  if(weekRequest?.week===monday&&weekRequest.expires>Date.now())return weekRequest.result;
+  const entry={week:monday,expires:Date.now()+120000};
+  entry.result=api('/ui/schedule?date='+monday).catch(e=>{
+    if(weekRequest===entry)weekRequest=null;
+    throw e;
+  });
+  weekRequest=entry;return entry.result;
+}
+async function agendaPreview(){
+  const target=$('#agendaPreview'),d=state.daily.day;
+  if(!target)return;
+  const draw=(text,detail,action='page:planner')=>{
+    if(target.isConnected)target.innerHTML=btn(action,icon('calendar')+'<div><b>'+esc(text)+'</b><sub>'+esc(detail)+'</sub></div>'+icon('right'),'panel mini preview');
+  };
+  draw('Agenda ophalen…','Week bekijken');
+  try{
+    const reply=await getSchedule(state.daily.week.week);
+    if(!target.isConnected)return;
+    const iso=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'});
+    const clock=t=>new Date(t).toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'});
+    const items=reply.sources.flatMap(s=>s.events.map(e=>({...e,name:s.name}))).sort((a,b)=>a.start-b.start);
+    const daily=items.filter(e=>(e.dayStart||iso(e.start))<=d&&(e.dayEnd?dayadd(e.dayEnd,-1):iso(Math.max(e.start,e.end-1)))>=d);
+    const event=daily.find(e=>d!==state.now||e.end>Date.now())||daily[0]||items.find(e=>iso(e.start)>d);
+    if(!reply.sources.length)return draw('Agenda koppelen','Voeg Google Agenda of een abonnement toe','page:agendas');
+    if(!event)return draw(reply.sources.some(s=>s.failed)?'Agenda deels onbereikbaar':'Geen afspraken op deze dag',items.length+' deze week · Week bekijken');
+    const when=(daily.length?'':date(iso(event.start),{weekday:'short',day:'numeric'})+' · ')+(event.allDay?'Hele dag':clock(event.start)+' – '+clock(event.end));
+    draw(when+' · '+(event.title||event.name),event.name+' · '+items.length+' deze week');
+  }catch{draw('Agenda niet bereikbaar','Open de agenda voor details');}
 }

@@ -38,7 +38,12 @@ export function normalize(raw){
     ?Number(state):['on','off','home','not_home','playing','paused','idle'].includes(state)&&
     ['binary_sensor','switch','light','person','device_tracker','media_player'].includes(domain)
       ?Number(['on','home','playing'].includes(state)):null;
-  return {id,domain,name,group,state,value,unit:short(a.unit_of_measurement),updated:short(raw.last_updated)};
+  // Only accept explicit daily step totals, never goals or arbitrary attributes.
+  const stepField=domain==='sensor'&&!['unknown','unavailable'].includes(state)&&
+    ['total_steps','totalSteps','steps_today','stepsToday','daily_steps','dailySteps'].find(k=>
+      typeof a[k]==='number'&&Number.isInteger(a[k])&&a[k]>=0&&a[k]<=1000000||
+      typeof a[k]==='string'&&/^\d{1,7}$/.test(a[k])&&Number(a[k])<=1000000);
+  return {id,domain,name,group,state,value,...(stepField?{dailySteps:Number(a[stepField])}:{}),unit:short(a.unit_of_measurement),updated:short(raw.last_updated)};
 }
 export async function states(c){
   const {url,headers}=homeHeaders(c);
@@ -55,7 +60,7 @@ export async function home(c,today){
   for(const [key,id] of Object.entries(cfg.entities||{})){
     ensure(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(key)&&/^sensor\.[a-zA-Z0-9_]+$/.test(id),'home_mapping');
     const x=lookup.get(id);
-    const value=measures.includes(key)?healthValue(x,key,true):x?.value;
+    const value=measures.includes(key)?healthValue(key==='steps'&&x?stepReading(x):x,key,true):x?.value;
     if(value!=null&&!cfg.excluded?.includes(id))metrics[key]=value;
   }
   for(const x of items)if(selected(cfg,x)&&x.value!=null)samples.push([x.id,x.value,x.unit]);
@@ -158,7 +163,7 @@ function matches(item,key){
   const words=(item.id.slice(7)+' '+item.name).toLowerCase().replace(/[^a-z0-9]+/g,' ');
   if(/\b(yesterday|gisteren|weekly|monthly|average|avg|max|min|minimum|maximum|highest|lowest|high|low|goal|doel|target|gemiddeld|hoogste|laagste|charged|drained|opgeladen|verbruikt|change|delta|gain|loss|forecast|start|end|rest|recovery)\b/.test(words))return false;
   if(key==='bodyBattery')return /\bbody ?battery\b/.test(words)&&!/(charge|drain|during|waking|bedtime|sleep|difference|stress|nap|wake|midnight)/.test(words);
-  if(key==='steps')return (/\b(steps|stappen|step ?count|totalsteps|dailysteps|stappenteller|stappenaantal|pedometer)\b/.test(words)||/^(steps?|stappen)$/i.test(item.unit))&&
+  if(key==='steps')return (/\b(steps|stappen|step ?count|totalsteps|dailysteps|stappenteller|stappenaantal|pedometer|aantalstappen|dagstappen|stepcounter|stepstoday|step counter|stappentotaal)\b/.test(words)||/^(steps?|stappen)$/i.test(item.unit))&&
     !/distance|remaining|rate|cadence|per minute|floors|left|last hour|calorie|doel|goal|target|resterend|stairs|last week|hourly|monthly|per uur|this week|daily average|per day average/.test(words);
   return /\b(sleep duration|sleep time|total sleep|slaapduur|slaaptijd|totale slaap)\b/.test(words)&&!/(light|deep|rem |awake|score|diepe|lichte|quality|need|debt|nap)/.test(words);
 }
@@ -172,16 +177,24 @@ export function healthValue(x,key,explicit=false){
     else if(!['min','m','minutes','minuten'].includes(u)&&!(explicit&&!u))return null;
   }
   if(key==='bodyBattery'&&u&&!['%','points','pts','punten','percent'].includes(u))return null;
-  if(key==='steps'&&u&&!['steps','stappen','step','count','steps/day','steps/d','stappen/dag','stap','pas','passen','st','steps today'].includes(u))return null;
+  if(key==='steps'&&u&&!['steps','stappen','step','count','steps/day','steps/d','steps per day','steps (count)','stappen per dag','steps taken','stappen/dag','stap','pas','passen','st','steps today'].includes(u))return null;
   return Number.isInteger(v)&&v>=0&&v<={steps:1000000,bodyBattery:100,sleepMinutes:1440}[key]?v:null;
+}
+function stepReading(x){
+  if(x.dailySteps!=null&&(!matches(x,'steps')||healthValue(x,'steps')==null)){
+    return {...x,state:String(x.dailySteps),unit:'steps',value:x.dailySteps,attribute:true};
+  }
+  return x;
 }
 export function detectHealth(cfg,items){
   const fields={};
   const sensors=items.filter(x=>x.domain==='sensor'&&!cfg.excluded?.includes(x.id));
   for(const key of measures){
     const pinned=cfg.entities?.[key];
-    const options=sensors.filter(x=>pinned?x.id===pinned:matches(x,key));
-    const valid=options.filter(x=>healthValue(x,key,!!pinned)!=null);
+    const pool=key==='steps'?sensors.map(stepReading):sensors;
+    const options=pool.filter(x=>pinned?x.id===pinned:x.attribute||matches(x,key));
+    let valid=options.filter(x=>healthValue(x,key,!!pinned)!=null);
+    if(valid.some(x=>!x.attribute))valid=valid.filter(x=>!x.attribute);
     if(valid.length===1){
       const x=valid[0];
       fields[key]={status:'ok',value:healthValue(x,key,!!pinned),id:x.id,updated:x.updated};
@@ -220,9 +233,10 @@ export function liveHealth(hub){
 }
 
 export function healthOptions(cfg,items,key){
-  const options=items.filter(x=>x.domain==='sensor'&&!cfg.excluded?.includes(x.id)).map(x=>({
+  const options=items.filter(x=>x.domain==='sensor'&&!cfg.excluded?.includes(x.id))
+    .map(x=>key==='steps'?stepReading(x):x).map(x=>({
     id:x.id,name:x.name,unit:x.unit,value:healthValue(x,key,true),
-    state:x.value==null?'Geen getal':x.state,likely:matches(x,key)
+    state:x.value==null?(['unknown','unavailable'].includes(x.state)?x.state:'Geen getal'):x.state,likely:!!x.attribute||matches(x,key)
   }));
   options.sort((a,b)=>Number(b.likely)-Number(a.likely)||Number(b.value!=null)-Number(a.value!=null)||a.name.localeCompare(b.name));
   return {pinned:cfg.entities?.[key]||'',items:options};

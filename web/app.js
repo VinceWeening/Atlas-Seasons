@@ -51,7 +51,7 @@ async function api(path,body){
   return data;
 }
 function login(){
-  page='home';inventoryData=null;modal.close();state=null;config=null;
+  page='home';inventoryData=null;clearSchedule();modal.close();state=null;config=null;
   const helpText=localMode?'De code staat in het terminalvenster op deze pc. Druk daar op Enter voor een nieuwe code.':mode==='zima'?'Voer op de ZimaOS-host uit <code>sudo docker exec atlas-seasons node pair.js</code>':'Open een tweede terminal in dezelfde projectmap met dezelfde DATA_DIR en voer <code>node pair.js</code> uit.';
   root.innerHTML='<main class="login"><div class="signin">'+art+'<div class="brand">'+logo+'Atlas <em>Seasons</em></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas '+icon('right')+'</button><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details></form></div></main>';
 }
@@ -67,13 +67,14 @@ function render(){
   const nav=Object.keys(tabs).map(k=>btn('page:'+k,icon(k)+'<span>'+tabs[k]+'</span>'+(k==='link'&&errors?'<b>'+errors+'</b>':''),'nav '+(page===k?'selected':''),tabs[k])).join('');
   const stamp=date(d.day,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   root.innerHTML='<aside><div class="brand">'+logo+'Atlas <em>Seasons</em></div><div class="season"><i></i>SEIZOEN '+y.year+'</div><nav>'+nav+'</nav><div class="asideend">'+btn('page:user','<div class="avatar">'+esc(display().slice(0,1).toUpperCase())+'</div><div>'+esc(display())+'<sub>Level '+y.level+'</sub></div>','account')+(demo?'':small('logout','logout','Afmelden'))+'</div></aside>'+
-  '<main>'+(demo?'<div class="notice">Demo · Fictieve gegevens · Wijzigingen in je dag verdwijnen bij herstart</div>':localMode?'<div class="notice">Lokaal · Gegevens op deze pc</div>':'')+'<header><div><div class="kicker">'+stamp+'</div><h1>'+({house:'Home Assistant',agendas:'Agenda’s'}[page]||tabs[page])+'</h1></div><div class="actions">'+
+  '<main>'+(demo?'<div class="notice">Demo · Fictieve gegevens · Wijzigingen in je dag verdwijnen bij herstart</div>':localMode?'<div class="notice">Lokaal · Gegevens op deze pc</div>':mode==='zima'?'<div class="notice">ZimaOS · Atlas '+esc(d.version)+'</div>':'')+'<header><div><div class="kicker">'+stamp+'</div><h1>'+({house:'Home Assistant',agendas:'Agenda’s'}[page]||tabs[page])+'</h1></div><div class="actions">'+
   (['home','quest','chart'].includes(page)?'<div class="calendar">'+small('shift:-1','left','Vorige dag')+btn('date',icon('calendar')+(d.day===state.now?'Vandaag':date(d.day,{day:'numeric',month:'short'})))+small('shift:1','right','Volgende dag')+'</div>':'')+
   (page==='home'?btn('checkin',icon('plus')+'<span>Check-in</span>','primary','Check-in'):page==='link'&&!demo?btn('sync',icon('sync')+'<span>Vernieuwen</span>','primary','Vernieuwen'):'')+'</div></header>'+
   ({home:homePage,chart:stats,quest:quests,user:profile,gear:prefs,link:connections,house:housePage,agendas:agendaPage,planner:plannerPage}[page])()+'</main>';
   if(page==='house')inventoryLoad();
   if(page==='agendas')agendaLoad();
   if(page==='planner')plannerLoad();
+  if(page==='home'&&!demo)agendaPreview();
 }
 function hero(force=false){
   const y=state.year;
@@ -89,7 +90,7 @@ function homePage(){
     d.week.knownDays===0?'Koppel je agenda om je weekdoelen af te stemmen op je vrije tijd.':
     'Je agenda bevat '+num(d.week.busyMinutes/60)+' uur aan afspraken deze week. '+(d.week.mode==='busy'?'Je weekdoelen zijn verlaagd.':d.week.mode==='quiet'?'Je weekdoelen staan op de ruime stand.':'Je weekdoelen staan op de normale stand.');
   if(!d.lighter&&!d.suggestions.length&&!d.accepted.length)hint='Je hebt geen open suggesties voor deze dag. Neem gerust tijd voor jezelf.';
-  return hero()+'<section class="hint">'+icon('spark')+'<div><b>Atlas</b> '+hint+'</div>'+small('explain','right','Waarom dit advies?')+'</section><div class="metrics">'+m+'</div><div class="grid"><div>'+tasks()+weekStrip()+'</div><div>'+goals()+sourcesMini()+'</div></div>';
+  return hero()+'<section class="hint">'+icon('spark')+'<div><b>Atlas</b> '+hint+'</div>'+small('explain','right','Waarom dit advies?')+'</section><div class="metrics">'+m+'</div>'+(demo?'':'<div id="agendaPreview"></div>')+'<div class="grid"><div>'+tasks()+weekStrip()+'</div><div>'+goals()+sourcesMini()+'</div></div>';
 }
 function tasks(){
   const d=state.daily,rs=d.week.routines;
@@ -274,6 +275,7 @@ document.addEventListener('submit',async ev=>{
       }
     }
     if(f.id==='callback')await api('/ui/callback',obj);
+    if(f.id==='callback'||f.id==='source')clearSchedule();
     modal.close();toast('Opgeslagen');await load();
   }catch(e){error(e instanceof SyntaxError?Error('Controleer de sensoren-JSON.'):e);}
   finally{if(submit)submit.disabled=false;}

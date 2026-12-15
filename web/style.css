@@ -192,3 +192,6 @@ dialog form .actions{flex-wrap:wrap}
 .planEvent sub{margin-top:4px;line-height:1.45}
 .planWarning{font-size:13px;overflow-wrap:anywhere}
 @media(max-width:700px){.planEvent{grid-template-columns:95px minmax(0,1fr)}.planEvent time{font-size:12px}.planTools .soft{padding:7px}.nav span{font-size:clamp(8px,2.25vw,10px)}.nav:nth-child(5){margin:0}}
+.preview{margin:0 0 16px;min-width:0}
+.preview div{min-width:0;overflow-wrap:anywhere}
+.preview sub{line-height:1.45;white-space:normal}

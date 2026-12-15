@@ -225,3 +225,28 @@ test('iCal titles only included in the interactive agenda request',async()=>{
   assert.equal((await expand(input,0,end))[0].title,undefined);
   assert.equal((await expand(input,0,end,true))[0].title,'Tennis');
 });
+
+test('Google-visible calendars appear without adding busy minutes to the plan',async t=>{
+  const {schedule}=await import('./collect/agenda.js');
+  const c=structuredClone(defaults);
+  c.google={clientId:'example',clientSecret:'unit'};
+  c.calendar.enabled=true;
+  save('oauth-google',{client_id:'example',refresh_token:'example'});
+  t.mock.method(global,'fetch',async url=>{
+    if(url.endsWith('/token'))return Response.json({access_token:'test',expires_in:3600});
+    if(url.includes('calendarList'))return Response.json({items:[{id:'me',primary:true,selected:true},{id:'extra',selected:true},{id:'hidden'}]});
+    return Response.json({calendars:{me:{busy:[]},extra:{busy:[{start:'2026-12-15T10:00Z',end:'2026-12-15T11:00Z'}]}}});
+  });
+  const result=await schedule(c,Date.parse('2026-12-14'),Date.parse('2026-12-21'));
+  assert.equal(result.sources.length,2);
+  assert.equal(result.sources[1].busy,false);
+  assert.equal(result.sources[1].events.length,1);
+  assert.deepEqual(c.calendar.ids,['primary']);
+});
+test('Recognize explicit daily step attributes without treating goals or totals twice',async()=>{
+  const {detectHealth}=await import('./collect/home.js');
+  const x=normalize({entity_id:'sensor.garmin_summary',state:'online',attributes:{totalSteps:'4051',goal:10000}});
+  assert.equal(detectHealth(homeConfig,[x]).steps.value,4051);
+  assert.equal(detectHealth(homeConfig,[x,normalize(steps)]).steps.value,0);
+  assert.equal(detectHealth(homeConfig,[normalize({...steps,state:'unavailable',attributes:{totalSteps:99}})]).steps.status,'unavailable');
+});

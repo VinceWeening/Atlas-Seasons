@@ -68,10 +68,10 @@ export async function googleList(c){
   const access=await bearer('google',c);
   let pageToken;const items=[];
   for(let i=0;i<10;i++){
-    const query=new URLSearchParams({maxResults:250,fields:'items(id,primary,summary,summaryOverride),nextPageToken'});
+    const query=new URLSearchParams({maxResults:250,fields:'items(id,primary,summary,summaryOverride,selected),nextPageToken'});
     if(pageToken)query.set('pageToken',pageToken);
     const data=await get('https://www.googleapis.com/calendar/v3/users/me/calendarList?'+query,{headers:{authorization:'Bearer '+access}});
-    for(const entry of data.items||[])items.push({id:entry.primary?'primary':entry.id,name:entry.summaryOverride||entry.summary||entry.id,raw:entry.id});
+    for(const entry of data.items||[])items.push({id:entry.primary?'primary':entry.id,name:entry.summaryOverride||entry.summary||entry.id,raw:entry.id,visible:entry.selected===true});
     pageToken=data.nextPageToken;
     if(!pageToken)return items;
   }
@@ -126,6 +126,11 @@ export async function schedule(c,from,until,load=readFeed){
     let names=[];
     try{names=await googleList(c);}catch{warnings.push('Google-agendanamen ontbreken. Verbind Google opnieuw.');}
     const calendars=selected.map(id=>({id,name:names.find(n=>n.id===id||n.raw===id)?.name||(id==='primary'?'Google Agenda':id),busy:true,events:[]}));
+    // Calendars checked in Google are visible even when excluded from Atlas targets.
+    for(const n of names){
+      if(n.visible&&!selected.includes(n.id)&&!selected.includes(n.raw))
+        calendars.push({id:n.id,name:n.name,busy:false,events:[]});
+    }
     sources.push(...calendars);
     try{
       const headers={authorization:'Bearer '+await bearer('google',c)};
@@ -144,23 +149,25 @@ export async function schedule(c,from,until,load=readFeed){
           }));
         }catch{fallback.push(source);}
       }
-      if(fallback.length){
+      for(let offset=0;offset<fallback.length;offset+=50){
+        const batch=fallback.slice(offset,offset+50);
         warnings.push('Google toont bezette tijden. Voor titels kies je bij Google koppelen ook ‘Afspraaktitels lezen’ en daarna Verbinden.');
         const data=await get('https://www.googleapis.com/calendar/v3/freeBusy',{method:'POST',headers:{...headers,'content-type':'application/json'},
-          body:JSON.stringify({timeMin,timeMax,timeZone:'Europe/Amsterdam',items:fallback.map(({id})=>({id}))})});
-        for(const source of fallback){
-          const result=data.calendars?.[source.id]||data.calendars?.[names.find(n=>n.id===source.id)?.raw];
-          if(!Array.isArray(result?.busy)||result.errors?.length){warnings.push(source.name+' · geen toegang tot bezette tijden.');continue;}
+          body:JSON.stringify({timeMin,timeMax,timeZone:'Europe/Amsterdam',items:batch.map(({id})=>({id}))})});
+        for(const source of batch){
+          const result=data.calendars?.[source.id]||data.calendars?.[names.find(n=>n.id===source.id)?.raw]||
+            (batch.length===1&&Object.keys(data.calendars||{}).length===1?Object.values(data.calendars)[0]:null);
+          if(!Array.isArray(result?.busy)||result.errors?.length){source.failed=true;warnings.push(source.name+' · geen toegang tot bezette tijden.');continue;}
           source.events=result.busy.map(e=>({title:'Bezet',start:Date.parse(e.start),end:Date.parse(e.end)}));
         }
       }
-    }catch{warnings.push('Google Agenda kon niet volledig worden gelezen. Controleer de koppeling.');}
+    }catch{for(const s of calendars)if(!s.events.length)s.failed=true;warnings.push('Google Agenda kon niet volledig worden gelezen. Controleer de koppeling.');}
   }
   for(const feed of feeds(c)){
     const source={name:feed.name,busy:feed.busy,events:[]};
     sources.push(source);
     try{source.events=await load(feed.url,from,until,true);}
-    catch{warnings.push(feed.name+' · abonnement niet bereikbaar.');}
+    catch{source.failed=true;warnings.push(feed.name+' · abonnement niet bereikbaar.');}
   }
-  return {sources:sources.map(({name,busy,events})=>({name,busy,events})),warnings};
+  return {sources:sources.map(({name,busy,events,failed})=>({name,busy,events,failed:!!failed})),warnings};
 }

@@ -7,6 +7,22 @@ const body=Object.fromEntries(args.map(pair=>{
 }));
 const post=['context','checkin','sync','metrics'].includes(route);
 const key=process.env.ATLAS_TOKEN||readFileSync((process.env.DATA_DIR||'data')+'/token','utf8').trim();
+if(route==='check'){
+  const url='http://127.0.0.1:'+(process.env.PORT||8791)+'/v1/';
+  const get=async path=>{
+    const r=await fetch(url+path,{headers:{authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(8000)});
+    if(!r.ok)throw Error('HTTP '+r.status);
+    return r.json();
+  };
+  try{
+    const [day,status]=await Promise.all([get('day'),get('sources')]);
+    const home=status.sources.home,cal=status.sources.calendar;
+    console.log('Atlas '+day.version+' | HA '+(home?.enabled?day.health?.connection||home.error||'onbekend':'uit')+
+      ' | Stappen '+(day.health?.fields?.steps?.status||'geen signaal')+
+      ' | Agenda '+(cal?.enabled?cal.error||(cal.success?'sync OK':'wacht op sync'):'planning uit'));
+  }catch{console.log('Atlas controle niet bereikbaar');}
+  process.exit(0);
+}
 if(route==='diagnose'){
   const url='http://127.0.0.1:'+(process.env.PORT||8791)+'/v1/';
   async function query(trigger=false){

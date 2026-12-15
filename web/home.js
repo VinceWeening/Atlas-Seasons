@@ -119,9 +119,9 @@ function liveTile(d,k,label,value,unit,i){
     if(offline)note=cached?'Offline · laatst '+when:'Offline · geen meting';
     else if(h.connection==='denied')note='Controleer koppeling';
     else if(reading?.status==='ok')note='HA · '+(reading.updated?'bijgewerkt ':'gelezen ')+when;
-    else if(reading?.status==='ambiguous')note='Kies een sensor';
-    else if(reading?.status==='unavailable')note='Sensor niet beschikbaar';
-    else note=value==null?'Geen sensor gevonden':'Andere invoer';
+    else if(reading?.status==='ambiguous')note=reading.count+' bronnen · Kies er één';
+    else if(reading?.status==='unavailable')note='Sensor geeft geen waarde';
+    else note=value==null?'Geen bron · Zoek sensor':'Andere invoer';
     action=h.connection==='denied'?'source:home':'health-detail:'+key;
   }
   return btn(action,'<span>'+icon(k)+label+'</span><strong>'+(typeof value==='string'?value:num(value))+' <small>'+(value!=null?unit:'')+'</small></strong>'+(note?'<sub class="healthNote">'+esc(note)+'</sub>':''),'metric panel tint'+i);
@@ -178,9 +178,9 @@ async function sensorPicker(key){
     const input=target.querySelector('input'),list=target.querySelector('.sensorPick');
     function filter(){
       const q=input.value.trim().toLowerCase();
-      const rows=items.filter(x=>!q?x.likely||x.id===pinned:(x.id+' '+x.name).toLowerCase().includes(q));
+      const rows=items.filter(x=>!q?x.likely||x.id===pinned||(!likely.length&&/garmin|iphone|fitbit|health|stap|step/i.test(x.id+' '+x.name)):(x.id+' '+x.name).toLowerCase().includes(q));
       list.innerHTML=rows.slice(0,40).map(x=>{
-        const text='<span><b>'+esc(x.name)+'</b><sub>'+esc(x.id)+'</sub></span><strong>'+esc(x.state+' '+x.unit)+'<sub>'+(x.value==null?'Niet bruikbaar':x.id===pinned?'Gekozen':'Kiezen')+'</sub></strong>';
+        const text='<span><b>'+esc(x.name)+'</b><sub>'+esc(x.id)+'</sub></span><strong>'+esc(x.state+' '+x.unit)+'<sub>'+(x.value==null?'Controleer status of eenheid':x.id===pinned?'Gekozen':'Kiezen')+'</sub></strong>';
         return x.value==null?'<div class="haRow">'+text+'</div>':btn('use-sensor:'+key+'|'+x.id,text,'haRow');
       }).join('')||'<p>Geen match. Zoek bijvoorbeeld op Garmin of iPhone. Controleer in Home Assistant of de sensor ingeschakeld is en een getal doorgeeft.</p>';
     }
