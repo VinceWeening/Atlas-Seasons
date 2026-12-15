@@ -19,7 +19,7 @@ export function api(store,key,sync=collector(store.storage)) {
       check(actual.length===expected.length && timingSafeEqual(actual,expected),'Token vereist',401);
       const d=url.searchParams.get('date')??local()[0];
       if(req.method==='POST' && path==='/v1/sync'){
-        if(!sync.status().active)sync.sync(true).catch(()=>console.error('Syncfout'));
+        if(!sync.status().active)sync.sync(true,url.searchParams.get('scope')==='diagnose'?['gmail','home','jellyfin']:null).catch(()=>console.error('Syncfout'));
         return send(sync.status(),202);
       }
       if(req.method==='GET') {
@@ -75,7 +75,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href) {
   collect();
   store.tick();
   const task=setInterval(()=>{try{collect();store.tick();}catch(e){console.error(e.message);}},60000);
-  server.listen(Number(process.env.PORT||8791),process.env.HOST||'127.0.0.1',()=>console.log('Atlas Seasons v0.3 klaar'));
+  server.listen(Number(process.env.PORT||8791),process.env.HOST||'127.0.0.1',()=>console.log('Atlas Seasons v0.3.1 klaar'));
   for(const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>{
     clearInterval(task);
     server.close(()=>store.close());

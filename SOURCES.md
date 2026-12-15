@@ -71,3 +71,9 @@ GET /v1/sources geeft enabled, attempt, success, failures, error, next en rows. 
 - file of xml betekent ontbrekende of onleesbare import. JSON wijst op een verkeerd bestandsformaat of API-antwoord. unavailable betekent geen bruikbare sensoren. calendar betekent een ontbrekende of ontoegankelijke agenda. pagination betekent dat het venster niet compleet is opgehaald.
 - GET /v1/day geeft metrics per bron en de samengevoegde context voor het dagadvies. GET /v1/wrapped geeft collected per bron plus steps met bronprioriteit. Sommeer geen momentopnames. Alleen dagen tot en met vandaag tellen mee. Oude kalenderprognoses kunnen afwijken van werkelijk bestede tijd.
 - Er is geen automatische verwijdertermijn. De lokale database bevat persoonlijke dagwaarden en voor Spotify en GitHub technische sleutels voor ontdubbeling. Uitschakelen stopt toekomstige pulls. Verwijder een OAuth-token lokaal en trek de toestemming bij de dienst in om de toegang te beëindigen. Bewaar je lokale data en oude back-upmappen privé.
+
+## Diagnose 0.3.1
+
+Voer op de host `sudo docker exec atlas-seasons node client.js diagnose` uit. Dit probeert alleen ingeschakelde Gmail-, Home Assistant- en Jellyfin-bronnen opnieuw. Alleen de namen en statuscodes verschijnen. Een 401 van Jellyfin betekent dat de aanvraag werd geweigerd. Controleer serveradres en sleutel via de lokale wizard.
+
+Bij home_token of home_url controleer je de wizard home. Bij home_entities ontbreekt de sensorkeuze. Met `sudo docker exec -it atlas-seasons node setup.js sensors` vraag je beschikbare sensoren op en selecteer je lokaal op nummer. Voeg all toe voor alle sensor-ID's. De lijst blijft lokaal. Bij home_mapping bevat de bestaande lijst een ongeldige koppeling. Corrigeer de JSON via setup.js home. Gmail probeert bij een onleesbaar lijstantwoord opnieuw zonder veldfilter. Blijft de respons ongeldig, dan volgt gmail_response en blijven vorige waarden staan.

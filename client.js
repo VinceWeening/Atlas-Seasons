@@ -7,6 +7,30 @@ const body=Object.fromEntries(args.map(pair=>{
 }));
 const post=['context','checkin','sync','metrics'].includes(route);
 const key=process.env.ATLAS_TOKEN||readFileSync((process.env.DATA_DIR||'data')+'/token','utf8').trim();
+if(route==='diagnose'){
+  const url='http://127.0.0.1:'+(process.env.PORT||8791)+'/v1/';
+  async function query(trigger=false){
+    const r=await fetch(url+(trigger?'sync?scope=diagnose':'sources'),{method:trigger?'POST':'GET',
+      headers:{authorization:'Bearer '+key},redirect:'error'});
+    if(!r.ok)throw Error('HTTP '+r.status);
+    return r.json();
+  }
+  async function wait(s){
+    for(let i=0;s.active&&i<90;i++){
+      await new Promise(resolve=>setTimeout(resolve,1000));s=await query();
+    }
+    return s;
+  }
+  const state=await wait(await query());
+  if(state.active||state.configError){console.log('Synchronisatie bezig of configuratiefout');process.exit(1);}
+  const result=await wait(await query(true));
+  if(result.active){console.log('Synchronisatie nog bezig. Controleer later met node client.js sources');process.exit(1);}
+  for(const name of ['home','gmail','jellyfin']){
+    const s=result.sources[name];
+    console.log(name,!s.enabled?'uit':s.error||(s.success?'OK':'onbekend'));
+  }
+  process.exit(0);
+}
 const response=await fetch('http://127.0.0.1:'+(process.env.PORT||8791)+'/v1/'+route+(post?'':'?'+new URLSearchParams(body)),{
   headers:{authorization:'Bearer '+key,'content-type':'application/json'},
   method:post?'POST':'GET',body:post?JSON.stringify(body):undefined,redirect:'error'

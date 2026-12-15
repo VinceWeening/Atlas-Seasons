@@ -1,9 +1,10 @@
+import {sensorIds} from './collect/providers.js';
 import {settings,authorize,save} from './collect/settings.js';
 import {createInterface} from 'node:readline/promises';
 import {Writable} from 'node:stream';
 const key=process.argv[2];
 const config=settings();
-if(!Object.hasOwn(config,key)){
+if(key!=='sensors'&&!Object.hasOwn(config,key)){
   console.log('Gebruik node setup.js <bron> met',Object.keys(config).join(', '));
   console.log('Google regelt agenda en Gmail samen. Lokale instellingen staan in data/sources.json.');
   process.exit(key?1:0);
@@ -20,6 +21,29 @@ async function toggle(label,old){
   return value?/^(j|ja|y|yes)$/i.test(value):old;
 }
 try{
+  if(key==='sensors'){
+    const ids=await sensorIds(config.home);
+    console.log('Home Assistant bereikbaar. Sensoren:',ids.length);
+    const matches=ids.filter(id=>/step|stap|garmin|sleep|slaap|battery_body|body_battery|heart_rate|hartslag|stress|hrv|distance|afstand|calorie|energie|energy/.test(id));
+    const list=process.argv[3]==='all'?ids:matches;
+    if(!list.length){console.log('Geen herkenbare sensoren. Bekijk lokaal met node setup.js sensors all');process.exit(0);}
+    list.forEach((id,i)=>console.log(i+1,id));
+    console.log('Kies alleen passende sensoren. Stappen = dagtotaal, slaap in minuten. Enter slaat over.');
+    const current=config.home.entities;
+    const map=current&&typeof current==='object'&&!Array.isArray(current)?{...current}:{};
+    let changes=0;
+    for(const field of ['steps','bodyBattery','sleepMinutes','restingBpm','hrvMs','stress']){
+      const n=await ask('Nummer voor '+field);
+      if(!n)continue;
+      if(!/^\d+$/.test(n)||!list[Number(n)-1])throw Error('number');
+      map[field]=list[Number(n)-1];changes++;
+    }
+    if(changes){
+      config.home.entities=map;config.home.enabled=true;save('sources',config);
+      console.log('Sensoren opgeslagen. Voer node client.js sync uit.');
+    }else console.log('Geen wijzigingen.');
+    process.exit(0);
+  }
   const k=['calendar','gmail'].includes(key)?'google':key;
   const target=config[k];
   if(k==='google'){
@@ -43,6 +67,6 @@ try{
   save('sources',config);
   console.log('Opgeslagen. Controleer met node client.js sources na de volgende minuut.');
 }catch(e){
-  console.error('Instellen mislukt. Controleer configuratie, toestemming en terugkeer-URL.',/^HTTP \d{3}$/.test(e.message)?e.message:'');
+  console.error('Instellen mislukt. Controleer configuratie, toestemming en terugkeer-URL.',/^(HTTP \d{3}|home_token|home_url|number)$/.test(e.message)?e.message:'');
   process.exitCode=1;
 }finally{rl.close();}

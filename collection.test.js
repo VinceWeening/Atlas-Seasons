@@ -121,3 +121,36 @@ test('authenticated metrics retries replace values, bad input cannot write',asyn
   await post(300);await post(410);
   assert.equal(s.wrapped('2025').steps,410);
 });
+test('Gmail retries broken JSON without treating errors as zero and authenticates Jellyfin',async t=>{
+  const c=structuredClone(defaults);
+  c.google={clientId:'test',clientSecret:'test'};
+  save('oauth-google',{client_id:'test',refresh_token:'initial'});
+  c.jellyfin={url:'http://local',key:'fake',userId:'0'.repeat(32)};
+  const real=global.fetch;t.after(()=>{global.fetch=real;});
+  let attempts=0;
+  global.fetch=async(url,opts)=>{
+    const u=new URL(url);
+    if(u.pathname.endsWith('/token'))return Response.json({access_token:'test'});
+    if(u.pathname==='/Items'){
+      assert.match(opts.headers.Authorization,/^MediaBrowser .*Token="fake"/);
+      return Response.json({TotalRecordCount:0});
+    }
+    attempts++;
+    return u.searchParams.has('fields')?new Response(''):Response.json({resultSizeEstimate:0});
+  };
+  assert.equal((await providers.gmail(c,'2025-01-02'))['2025-01-02'].sent,0);
+  assert.equal(attempts,8);
+  await providers.jellyfin(c,'2025-01-02');
+  global.fetch=async()=>new Response('broken');
+  await assert.rejects(providers.gmail(c,'2025-01-02'),/gmail_response/);
+});
+test('Home Assistant distinguishes missing token from missing mapping',async t=>{
+  const c=structuredClone(defaults);
+  await assert.rejects(providers.home(c,'2025-01-01'),/home_token/);
+  c.home={url:'http://local',token:'test',entities:{}};
+  await assert.rejects(providers.home(c,'2025-01-01'),/home_entities/);
+  const real=global.fetch;t.after(()=>{global.fetch=real;});
+  global.fetch=async()=>Response.json([{entity_id:'sensor.steps',state:'12'},{entity_id:'light.room'}]);
+  const {sensorIds}=await import('./collect/providers.js');
+  assert.deepEqual(await sensorIds(c.home),['sensor.steps']);
+});

@@ -46,9 +46,19 @@ export async function calendar(c,today){
 async function mailCount(headers,q){
   let count=0,pageToken;
   for(let i=0;i<20;i++){
-    const p=new URLSearchParams({q,maxResults:500,fields:'messages/id,nextPageToken'});
+    const p=new URLSearchParams({q,maxResults:500,fields:'messages(id),nextPageToken,resultSizeEstimate'});
     if(pageToken)p.set('pageToken',pageToken);
-    const data=await get('https://gmail.googleapis.com/gmail/v1/users/me/messages?'+p,{headers});
+    const endpoint='https://gmail.googleapis.com/gmail/v1/users/me/messages?';
+    let data;
+    try{data=await get(endpoint+p,{headers});}
+    catch(e){
+      if(!(e instanceof SyntaxError))throw e;
+      // The unfiltered list only returns IDs, pagination and the size estimate.
+      p.delete('fields');
+      try{data=await get(endpoint+p,{headers});}
+      catch(retry){if(retry instanceof SyntaxError)throw Error('gmail_response');throw retry;}
+    }
+    ensure(data && (Array.isArray(data.messages)||data.resultSizeEstimate===0),'gmail_response');
     count+=data.messages?.length||0;
     pageToken=data.nextPageToken;
     if(!pageToken)return count;
@@ -131,13 +141,25 @@ async function github(c,today){
   }
   return {events};
 }
+export function homeHeaders(c){
+  ensure(typeof c.token==='string'&&c.token.trim(),'home_token');
+  ensure(typeof c.url==='string'&&/^https?:\/\//i.test(c.url),'home_url');
+  return {url:base(c.url)+'/api/states',headers:auth(c.token.trim())};
+}
+export async function sensorIds(c){
+  const {url,headers}=homeHeaders(c);
+  const items=await get(url,{headers});
+  ensure(Array.isArray(items));
+  return items.filter(x=>/^sensor\.[a-z0-9_]+$/.test(x.entity_id)).map(x=>x.entity_id).sort();
+}
 async function home(c,today){
-  const {entities,url,token}=c.home;
-  ensure(token&&Object.keys(entities).length,'config');
+  const {entities}=c.home;
+  const {url,headers}=homeHeaders(c.home);
+  ensure(entities&&typeof entities==='object'&&!Array.isArray(entities)&&Object.keys(entities).length,'home_entities');
   const out={};
   for(const [metric,id] of Object.entries(entities)){
-    ensure(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(metric)&&/^sensor\.[a-zA-Z0-9_]+$/.test(id),'config');
-    const data=await get(base(url)+'/api/states/'+id,{headers:auth(token)});
+    ensure(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(metric)&&/^sensor\.[a-zA-Z0-9_]+$/.test(id),'home_mapping');
+    const data=await get(url+'/'+id,{headers});
     if(data.state!=null && String(data.state).trim() && Number.isFinite(Number(data.state)))out[metric]=Number(data.state);
   }
   ensure(Object.keys(out).length,'unavailable');
@@ -153,10 +175,12 @@ async function immich(c,today){
 async function jellyfin(c,today){
   const {url,key,userId}=c.jellyfin;
   ensure(key&&/^[a-f0-9-]{32,36}$/i.test(userId),'config');
+  ensure(typeof key==='string' && /^[a-zA-Z0-9._~-]+$/.test(key),'jellyfin_key');
+  const headers={Authorization:'MediaBrowser Client="Atlas Seasons", Device="ZimaOS", DeviceId="atlas-seasons", Version="0.3.1", Token="'+key+'"'};
   const result={};
   for(const [type,metric] of [['Movie','playedMovies'],['Episode','playedEpisodes']]){
     const p=new URLSearchParams({userId,recursive:true,includeItemTypes:type,isPlayed:true,limit:1,enableTotalRecordCount:true});
-    const r=await get(base(url)+'/Items?'+p,{headers:{'X-Emby-Token':key}});
+    const r=await get(base(url)+'/Items?'+p,{headers});
     ensure(Number.isInteger(r.TotalRecordCount));
     result[metric]=r.TotalRecordCount;
   }
