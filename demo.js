@@ -31,7 +31,7 @@ export function preview(){
   const walk=db.quests.save({label:'10.000 stappen',skill:'Endurance',effort:1,cadence:'day',minutes:60,metric:'steps',min:10000},add(today,-34));
   const read=db.quests.save({label:'20 minuten lezen',skill:'Knowledge',effort:1,cadence:'day',minutes:20},add(today,-34));
   const friends=db.quests.save({label:'Iets doen met vrienden',skill:'Social',effort:2,cadence:'week',times:1,minutes:120},add(today,-34));
-  for(let i=-34;i<=6;i++){
+  for(let i=-34;i<=13;i++){
     const date=add(today,i),n=i+35,weekday=(new Date(date).getUTCDay()+6)%7;
     db.storage.ingest('calendar',{[date]:{busyMinutes:[300,330,420,480,660,360,120][weekday]}},{});
     if(i>0)continue;

@@ -8,6 +8,8 @@ import {config,open} from './store.js';
 import {add} from './base.js';
 import {cost,level,rankOf,season,totalFor} from './rules.js';
 import {applyRestore,backups,daily} from './backup.js';
+import {weekGoal} from './week.js';
+import {period,weekNumber} from './recap.js';
 
 const rules=config('routines.json');
 const fresh=()=>open(':memory:',()=>rules);
@@ -206,4 +208,90 @@ test('dagelijkse back-up, opschonen en terugzetten',()=>{
     assert.deepEqual(dates.slice(14),['2027-03-01','2027-02-01','2027-01-01','2026-12-12']);
     assert.equal(readdirSync(join(dir,'backups')).length,18);
   }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('weekdoelen per modus blijven tussen herstel en push',()=>{
+  const gym={targets:[2,3,4],effort:3,cadence:'week'},read={targets:[7,7,7],effort:1,cadence:'day'};
+  for(const r of [gym,read,{targets:[0,1,2],effort:2,cadence:'week'}])for(const i of [0,1,2]){
+    const [low,mid,high]=['recovery','balanced','push'].map(m=>weekGoal(m,r,i));
+    assert.ok(low<=mid&&mid<=high);
+    assert.equal(weekGoal('vacation',r,i),0);
+  }
+  assert.deepEqual([weekGoal('push',gym,0),weekGoal('balanced',gym,0),weekGoal('recovery',gym,1),weekGoal('recovery',read,1)],[3,2,1,5]);
+});
+
+test('een weekplan bepaalt je doelen, zet challenges klaar en is te wissen',()=>{
+  const db=fresh(),today='2026-12-16',week='2026-12-14',next='2026-12-21';
+  const goals=d=>Object.fromEntries(db.plan(d).routines.map(r=>[r.id,r.target]));
+  const normal=goals(today);
+  assert.deepEqual([normal.gym,db.plan(today).choice],[3,null]);
+  const v=db.weekly.choose({week:next,mode:'push',items:[{date:'2026-12-22',routine:'gym',at:'18:30'}]},today);
+  assert.deepEqual([v.choice,goals(next).gym,goals(today).gym],['push',4,3]);
+  assert.equal(db.today('2026-12-22').current.find(x=>x.routine==='gym').at,'18:30');
+  assert.deepEqual(v.planned,[{date:'2026-12-22',routine:'gym',at:'18:30',action:'accept'}]);
+  // Wie de challenge zelf aanpast, krijgt het nieuwe aantal te zien.
+  db.quests.save({id:'gym',label:'Krachttraining',skill:'Strength',effort:3,cadence:'week',times:5,minutes:60},today);
+  assert.equal(goals(next).gym,5);
+  db.weekly.choose({week,mode:'custom',goals:{learn:0,build:6}},today);
+  assert.deepEqual([goals(today).learn,goals(today).build],[0,6]);
+  assert.equal(db.today(today).suggestions.includes('learn'),false);
+  db.weekly.choose({week,mode:null},today);
+  assert.equal(goals(today).learn,normal.learn);
+  db.weekly.choose({week,mode:'vacation'},today);
+  assert.deepEqual(db.today(today).suggestions,[]);
+  db.close();
+});
+
+test('een weekplan weigert onzin en laat dan niets half achter',()=>{
+  const db=fresh(),today='2026-12-16',week='2026-12-14';
+  const item=(date,routine='gym',at='18:00')=>({date,routine,at});
+  for(const b of [{week:'2026-12-15',mode:'push'},{week:'2026-12-28',mode:'push'},{week:'2026-12-07',mode:'push'},{week,mode:'turbo'},{week},
+    {week,mode:'custom',goals:{gym:8}},{week,mode:'push',items:[item('2026-12-15')]},{week,mode:'push',items:[item('2026-12-22')]},
+    {week,mode:'push',items:[item('2026-12-18','gym','24:00')]},{week,mode:'push',items:[item('2026-12-18'),item('2026-12-18','nope')]},
+    {week,mode:'push',items:'x'},{week,mode:'push',items:[null]}])
+    assert.throws(()=>db.weekly.choose(b,today));
+  assert.equal(db.plan(today).choice,null);
+  assert.equal(db.history('2026-12-18').length,0);
+  // Wat al voltooid is, blijft voltooid als je dezelfde dag opnieuw inplant.
+  db.record({date:today,routine:'gym',action:'done'});
+  db.weekly.choose({week,mode:'push',items:[item(today)]},today);
+  assert.equal(db.today(today).current.find(x=>x.routine==='gym').action,'done');
+  db.close();
+});
+
+test('Atlas stelt herstel voor na korte nachten en push na een goede week',()=>{
+  const db=fresh(),today='2026-12-11',next='2026-12-14';
+  assert.equal(db.weekly.view(next,today).proposal.mode,'balanced');
+  for(const d of ['2026-12-07','2026-12-08','2026-12-09','2026-12-10'])for(const routine of ['gym','build','learn'])db.record({date:d,routine,action:'done'});
+  assert.equal(db.weekly.view(next,today).proposal.mode,'push');
+  for(const d of ['2026-12-08','2026-12-09','2026-12-10'])db.update(d,{sleepMinutes:300});
+  const tired=db.weekly.view(next,today).proposal;
+  assert.equal(tired.mode,'recovery');
+  assert.match(tired.reasons.join(' '),/5 u/);
+  db.close();
+});
+
+test('terugblik: periodes, cijfers en wat nog niet begonnen is',()=>{
+  assert.deepEqual([weekNumber('2026-12-31'),weekNumber('2027-01-01'),weekNumber('2027-01-04')],[53,53,1]);
+  assert.deepEqual([period('month','2027-02').to,period('month','2027-01').before[0],period('season','2026').from],['2027-02-28','2026-12-01','2026-12-01']);
+  for(const [kind,key] of [['week','2026-12-15'],['month','2026-13'],['season','x'],['dag','2026-12-14'],['','']])assert.throws(()=>period(kind,key),/Onbekende/);
+  const db=fresh(),today='2026-12-16';
+  db.storage.ingest('hevy',{'2026-12-08':{workouts:1,volumeKg:5000},'2026-12-10':{workouts:1,volumeKg:6000}},{});
+  db.update('2026-12-08',{sleepMinutes:420,steps:8000});db.update('2026-12-09',{sleepMinutes:480});db.update('2026-12-02',{sleepMinutes:400});
+  db.settle(today);
+  db.record({date:'2026-12-09',routine:'learn',action:'defer'});
+  db.record({date:'2026-12-14',routine:'build',action:'done'});
+  const r=db.recap.build('week','2026-12-07',today);
+  assert.deepEqual([r.name,r.closed,r.completed,r.activeDays,r.verified],['Week 50',true,2,2,2]);
+  assert.deepEqual([r.sport.sessions,r.sport.volumeKg,r.health.sleep,r.healthBefore.sleep,r.health.steps],[2,11000,450,400,8000]);
+  assert.deepEqual([r.favorite,r.postponed],[{label:'Krachttraining',count:2},{label:'10 kennisvragen',count:1}]);
+  assert.equal(r.bars.reduce((n,b)=>n+b.xp,0),r.xp);
+  const s=db.recap.build('season','2026',today);
+  assert.equal(s.xp,db.wrapped('2026').xp);
+  assert.equal(s.levelTo,db.wrapped('2026').level);
+  assert.equal(s.closed,false);
+  assert.throws(()=>db.recap.build('season','2027',today),/nog niet begonnen/);
+  const shelf=db.recap.shelf(today);
+  assert.deepEqual([shelf.season.map(x=>x.key),shelf.month.map(x=>x.key),shelf.week.map(x=>x.key)],[['2026'],['2026-12'],['2026-12-14','2026-12-07']]);
+  db.close();
 });

@@ -8,6 +8,8 @@ import {challenges} from './challenges.js';
 import {run,seasons} from './season.js';
 import {achievements} from './achievements.js';
 import {backups,daily as backup} from './backup.js';
+import {weekplans} from './week.js';
+import {recaps} from './recap.js';
 
 export {check,day,local,monday,version};
 export function config(path) {
@@ -46,6 +48,8 @@ export function open(file,settings) {
   const play=seasons(db,{facts,list:quests.list});
   const medals=achievements(db,{facts,list:quests.list,xpBetween:play.xpBetween});
   // Alle dagen met gegevens in een periode: m per bron, c samengevat met je eigen invoer.
+  const weekly=weekplans(db,{list:quests.list,context,settings,agenda,plan,record,today:current});
+  const recap=recaps(db,{facts,list:quests.list,xpBetween:play.xpBetween,medals,play});
   function facts(from,to){
     const days=storage.range(from,to);
     const own=new Map(all('SELECT day,data FROM context WHERE day BETWEEN ? AND ?',from,to).map(r=>[r.day,JSON.parse(r.data)]));
@@ -69,18 +73,18 @@ export function open(file,settings) {
     db.prepare('INSERT OR REPLACE INTO context VALUES(?,?)').run(d,JSON.stringify(next));
     return context(d);
   }
+  function agenda(week) {
+    const known=Array.from({length:7},(_,i)=>context(add(week,i)).busyMinutes).filter(Number.isInteger);
+    const minutes=known.reduce((a,b)=>a+b,0),c=settings();
+    return {known:known.length,minutes,index:minutes>=60*c.busyWeekHours?0:known.length===7&&minutes<=60*c.quietWeekHours?2:1};
+  }
   function plan(d) {
-    const week=monday(day(d));
-    const days=Array.from({length:7},(_,i)=>add(week,i));
-    const known=days.map(x=>context(x).busyMinutes).filter(Number.isInteger);
-    const minutes=known.reduce((a,b)=>a+b,0);
-    const c=settings();
-    const mode=minutes>=60*c.busyWeekHours ? 0 : known.length===7 && minutes<=60*c.quietWeekHours ? 2 : 1;
-    const done=all("SELECT day,routine FROM latest WHERE action='done' AND day BETWEEN ? AND ?",week,days[6]);
-    return {week,knownDays:known.length,busyMinutes:minutes,mode:['busy','normal','quiet'][mode],
+    const week=monday(day(d)),{known,minutes,index}=agenda(week),choice=weekly.get(week);
+    const done=all("SELECT day,routine FROM latest WHERE action='done' AND day BETWEEN ? AND ?",week,add(week,6));
+    return {week,knownDays:known,busyMinutes:minutes,mode:['busy','normal','quiet'][index],choice:choice?.mode??null,
       routines:quests.list().map(r=>{
         const count=done.filter(x=>x.routine===r.id).length;
-        const target=r.targets[mode];
+        const target=weekly.goal(choice,r)??r.targets[index];
         return {...r,target,count,remaining:Math.max(0,target-count)};
       })};
   }
@@ -102,6 +106,11 @@ export function open(file,settings) {
         score:history.length<4?null:Math.round(100*(positive+2)/(weight+4))};
     });
   }
+  // Je laatste keuze per challenge op een dag, met de bron of de geplande tijd.
+  function current(d) {
+    return all('SELECT routine,action,xp,reason FROM latest WHERE day=?',d).map(({reason,...x})=>({...x,via:x.action==='done'&&reason.startsWith('auto:')?reason.slice(5):null,
+      at:x.action==='accept'&&/^om ([01]\d|2[0-3]):[0-5]\d$/.test(reason)?reason.slice(3):null}));
+  }
   function today(d,health) {
     const p=plan(d), info=context(d), c=settings();
     if(health){
@@ -120,20 +129,19 @@ export function open(file,settings) {
     }
     const lighter=reasons.length>0;
     const metrics=storage.daily(d);
-    const current=all('SELECT routine,action,xp,reason FROM latest WHERE day=?',d).map(({reason,...x})=>({...x,via:x.action==='done'&&reason.startsWith('auto:')?reason.slice(5):null,
-      at:x.action==='accept'?/^om ([01]\d|2[0-3]):[0-5]\d$/.test(reason)?reason.slice(3):null:null}));
+    const choices=current(d);
     for(const r of p.routines)r.proof=quests.proof(r,metrics,info);
     const index=(new Date(d).getUTCDay()+6)%7;
     const insights=preferences(d);
     const score=r=>insights.find(x=>x.id===r.id).score??50;
     const candidates=p.routines.filter(r=>r.remaining>0 &&
       r.count<Math.ceil((index+1)*r.target/7) &&
-      !current.some(x=>x.routine===r.id && x.action!=='undo') &&
+      !choices.some(x=>x.routine===r.id && x.action!=='undo') &&
       (!lighter || (r.effort??2)<=1));
     if(c.personalize!==false) candidates.sort((a,b)=>score(b)-score(a));
     const suggestions=candidates.slice(0,lighter?1:3).map(r=>r.id);
-    return {version,health,metrics,day:d,context:info,lighter,reasons,week:p,current,suggestions,
-      accepted:current.filter(x=>x.action==='accept').map(x=>x.routine),
+    return {version,health,metrics,day:d,context:info,lighter,reasons,week:p,current:choices,suggestions,
+      accepted:choices.filter(x=>x.action==='accept').map(x=>x.routine),
       insights,personalize:c.personalize!==false};
   }
   function record({date,routine,action,reason=''}) {
@@ -265,7 +273,7 @@ export function open(file,settings) {
     if(file!==':memory:')try{backup(dirname(file),path=>db.prepare('VACUUM INTO ?').run(path),d);}
     catch(e){console.error('Back-up mislukt:',e.message);}
   }
-  return {manual,storage,plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,skills:skillList,
+  return {manual,storage,plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,weekly,recap,skills:skillList,
     backups:()=>file===':memory:'?[]:backups(dirname(file)),
     original:d=>JSON.parse(db.prepare('SELECT data FROM plans WHERE week=?').get(monday(day(d)))?.data??'null'),
     history:d=>all('SELECT * FROM log WHERE day=? ORDER BY seq',day(d)),close:()=>db.close()};

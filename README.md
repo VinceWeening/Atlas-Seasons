@@ -1,4 +1,4 @@
-# Atlas Seasons · 0.6.0
+# Atlas Seasons · 0.7.0
 
 Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
@@ -70,10 +70,12 @@ Houd de SSH-sessie open en open op je laptop http://127.0.0.1:8791. Controleer i
 
 - **Vandaag** toont een advies op basis van regels, je dag als tijdlijn, je challenges, gezondheid, week en jaardoelen. Atlas stelt een vrij moment voor. **Inplannen** zet de challenge op je planning in Atlas en wijzigt niets in je agenda. **Rustig aan** beperkt het advies tot één lichte challenge en is terug te draaien. Check-in corrigeert gemeten waarden. Leegmaken herstelt de bronwaarde.
 - **Challenges** maak je zelf: elke dag of een aantal keer per week, met skill, moeilijkheid en duur. Een weekaantal past zich met één aan bij een drukke of rustige week. Archiveren bewaart je verdiende XP. Een wijziging geldt voor nieuwe voltooiingen.
+- **Weekplan** stelt voor deze of volgende week een modus, weekdoelen en momenten voor. Dat gebeurt met vaste regels op basis van je agenda, slaap en vorige week. Kies Push, Balanced, Recovery, Vacation of Custom, pas aantallen aan en verplaats voorstellen. Pas na **Weekplan accepteren** gelden je keuzes. Atlas wijzigt niets in je agenda en de XP-regels blijven in elke modus gelijk. **Keuze wissen** herstelt de automatische doelen. Wat al op je planning staat, blijft staan.
 - **Automatisch afvinken** gebruikt je koppelingen: krachttraining (Hevy of Strava), sport, afstand, stappen, slaap, GitHub, kennisvragen en studietijd. Atlas kijkt 30 dagen terug, maar nooit verder dan de dag waarop je de controle instelde. Dezelfde training in twee apps telt één keer. Draai je iets terug, dan vinkt Atlas die dag niet opnieuw af.
 - **Skills** hebben elk een eigen level dat over alle seizoenen doorloopt.
 - **Achievements** hebben zeven zeldzaamheden. Verborgen achievements zie je pas als je ze haalt, limited editions zijn alleen in hun eigen periode te halen. De beweging bij een nieuw achievement stel je in op Volledig, Rustig of Uit.
 - **Season** bevat je jaardoelen, bingokaart, records, tijdcapsule en eerdere seizoenen. Season 0 loopt in december 2026, Season 2027 begint op 1 januari. Vanaf november kun je het volgende seizoen al klaarzetten. De tekst in je tijdcapsule blijft tot 31 december dicht, ook voor de API.
+- **Wrapped** kijkt terug op een week, maand of seizoen: XP, level, beste dag, skills, sport, gezondheid en achievements. De deelbare versie laat je gezondheid weg. Atlas verstuurt niets; delen doe je zelf met een schermafbeelding.
 - **Statistieken** toont je jaar per dag, XP per skill en per week je XP, stappen, slaap, Body Battery en agenda. Gemiddelden slaan ontbrekende waarden over. Instellingen bewaart naam en beweging in de browser.
 - Koppelingen toont per dienst de laatste synchronisatie en fouten. Leeggelaten sleutels blijven bewaard. Na een adreswijziging is een nieuwe sleutel verplicht. Zet de dienst aan en kies **Opslaan en testen**. Dit bewaart de instellingen ook als de test mislukt. **Test opgeslagen gegevens** gebruikt de laatst opgeslagen waarden. Uitschakelen bewaart de configuratie.
 - Voor Google, Spotify en Strava gebruik je Verbinden. Verleen toestemming bij de dienst en plak uitsluitend in de app de volledige lokale terugkeer-URL. De bestaande configuratie blijft tot afronding actief. Voor Home Assistant volstaan het basisadres en een toegangstoken. De XML- en JSON-import blijven bestandsgestuurd.

@@ -12,7 +12,9 @@ let alternative=0,alternativeDay='',dayFailed='';
 // Afspraken van één dag in minuten vanaf middernacht. null = nog niet opgehaald.
 function dayEvents(d){
   const data=knownSchedule(state.daily.week.week);
-  if(!data)return null;
+  return data&&eventsOf(data,d);
+}
+function eventsOf(data,d){
   return data.sources.flatMap((s,i)=>s.events.map(e=>({...e,...span(e),title:e.title||s.name,name:s.name,busy:s.busy&&!e.free,tone:i%5})))
     .filter(e=>e.first<=d&&e.last>=d)
     .map(e=>({...e,from:e.allDay||e.first<d?0:minuteOf(e.start),to:e.allDay||e.last>d?1440:minuteOf(e.end)||1440}))
@@ -25,17 +27,21 @@ function planned(){
     return r&&{mine:true,id:r.id,title:r.label,from,to:Math.min(1440,from+r.minutes),busy:true};
   }).filter(Boolean);
 }
-function freeSlots(){
-  const d=state.daily.day;
-  if(d<state.now||!hasAgenda())return [];
-  const end=1350,out=[];
-  let at=isToday()?Math.max(480,Math.ceil((minuteOf(Date.now())+10)/15)*15):540;
-  for(const e of [...dayEvents(d).filter(e=>e.busy&&!e.allDay),...planned()].sort((a,b)=>a.from-b.from)){
+// Vrije tijd tussen gesorteerde afspraken, van 'at' tot 'end' in minuten.
+function gaps(rows,at,end){
+  const out=[];
+  for(const e of rows){
     if(e.from>at)out.push([at,Math.min(e.from,end)]);
     at=Math.max(at,e.to);
   }
   if(at<end)out.push([at,end]);
   return out.filter(([a,b])=>b-a>=15);
+}
+function freeSlots(){
+  const d=state.daily.day;
+  if(d<state.now||!hasAgenda())return [];
+  return gaps([...dayEvents(d).filter(e=>e.busy&&!e.allDay),...planned()].sort((a,b)=>a.from-b.from),
+    isToday()?Math.max(480,Math.ceil((minuteOf(Date.now())+10)/15)*15):540,1350);
 }
 function proposals(){
   const d=state.daily;
@@ -94,7 +100,7 @@ function why(){
   const d=state.daily,w=d.week,p=proposal(),seen=p&&d.insights.find(i=>i.id===p.r.id);
   show('Waarom dit advies?','<p>Atlas volgt vaste regels met je eigen gegevens. Er gaat niets naar een taalmodel.</p>'+
     line('Agenda deze week',w.knownDays?hours(w.busyMinutes)+' · '+w.knownDays+' van 7 dagen bekend':'Niet gekoppeld')+
-    line('Weekdoelen',{busy:'Lager, want je week is druk',normal:'Normaal',quiet:'Ruimer, want je week is rustig'}[w.mode])+
+    line('Weekdoelen',w.choice?'Jouw keuze: '+choiceName[w.choice]:{busy:'Lager, want je week is druk',normal:'Normaal',quiet:'Ruimer, want je week is rustig'}[w.mode])+
     line('Energie',d.lighter?'Laag · hooguit één lichte challenge':'Geen reden om het rustiger aan te doen')+
     (p?line(p.r.label,p.r.count+' van '+p.r.target+' deze week')+(seen?.samples>=4?line('Jouw keuzes in 8 weken',seen.done+' van '+seen.samples+' keer gedaan'):''):'')+
     (p?.slot?line('Vrije tijd',hm(p.slot[0])+' tot '+hm(p.slot[1])):'')+
@@ -187,8 +193,15 @@ function healthPanel(){
 function weekPanel(){
   const top=Math.max(1,...state.days.map(x=>x.xp)),w=state.daily.week.routines;
   const bar=x=>btn('pick:'+x.date,'<span>'+(x.xp?num(x.xp):'')+'</span><i><b style="height:'+100*x.xp/top+'%"></b></i>'+date(x.date,{weekday:'short'}),x.date===state.daily.day?'today':'',longDate(x.date)+' · '+num(x.xp)+' XP');
-  return '<section class="panel"><h3>Week '+weekNumber(state.daily.day)+'<span class="tag">'+modeName[state.daily.week.mode]+'</span></h3><div class="bars7">'+state.days.map(bar).join('')+'</div>'+
-    '<div class="trio"><div><b>'+num(state.days.reduce((n,x)=>n+x.xp,0))+'</b>XP</div><div><b>'+state.days.reduce((n,x)=>n+x.done,0)+'</b>Voltooid</div><div><b>'+w.filter(r=>r.count>=r.target).length+'/'+w.length+'</b>Weekdoelen</div></div></section>';
+  return '<section class="panel"><h3>Week '+weekNumber(state.daily.day)+'<span class="tag">'+weekName(state.daily.week)+'</span></h3><div class="bars7">'+state.days.map(bar).join('')+'</div>'+
+    '<div class="trio"><div><b>'+num(state.days.reduce((n,x)=>n+x.xp,0))+'</b>XP</div><div><b>'+state.days.reduce((n,x)=>n+x.done,0)+'</b>Voltooid</div><div><b>'+onTarget(w)+'/'+w.filter(r=>r.target).length+'</b>Weekdoelen</div></div>'+btn('week-open:','Weekplan','ghost')+'</section>';
+}
+// Vanaf vrijdag: volgende week plannen. Aan het begin van de week: terugkijken op de vorige.
+function weekNotes(){
+  const note=(act,k,title,text)=>btn(act,'<i class="tile">'+icon(k)+'</i><span><b>'+title+'</b><sub>'+text+'</sub></span>'+icon('right'),'panel noteCard');
+  if(!isToday())return '';
+  return (state.planNext?note('week-open:'+state.planNext,'week','Plan week '+weekNumber(state.planNext),'Atlas heeft een voorstel voor je klaar'):'')+
+    (state.recap&&pref('recap')!==state.recap.key?note('recap:week|'+state.recap.key,'play','Week '+weekNumber(state.recap.key)+' zit erop','Je verdiende '+num(state.recap.xp)+' XP. Bekijk je terugblik'):'');
 }
 function goalsPanel(){
   const rows=state.goals.slice().sort((a,b)=>(a.status==='done')-(b.status==='done')).slice(0,3);
@@ -200,7 +213,7 @@ function prizePanel(){
   return '<section class="panel"><h3>Laatst behaald'+btn('page:medals',g.won+' van '+g.total,'ghost')+'</h3>'+g.latest.map(a=>btn('medal:'+a.id,badge(a)+'<span><b>'+esc(a.name)+'</b><sub>'+shortDate(a.day)+'</sub></span><small class="rar r-'+a.rarity+'">'+rarities[a.rarity]+'</small>','prize')).join('')+'</section>';
 }
 function homePage(){
-  return playerBar()+'<div class="home"><div class="stack c1">'+dayPanel()+'</div><div class="stack c2">'+atlasCard()+taskList()+'</div><div class="stack c3">'+healthPanel()+weekPanel()+goalsPanel()+prizePanel()+'</div></div>';
+  return playerBar()+'<div class="home"><div class="stack c1">'+dayPanel()+'</div><div class="stack c2">'+atlasCard()+weekNotes()+taskList()+'</div><div class="stack c3">'+healthPanel()+weekPanel()+goalsPanel()+prizePanel()+'</div></div>';
 }
 
 Object.assign(handlers,{

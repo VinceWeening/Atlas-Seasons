@@ -5,11 +5,11 @@ import {schedule,googleTimes,agendaInfo,editAgenda,googleList,feeds,readFeed} fr
 import {healthOptions,liveHealth,inventory,categories,entityId,originKey,pastDay,selected} from './collect/home.js';
 import {midnight,sensorIds,shift} from './collect/providers.js';
 import {check,local,day} from './store.js';
-import {add,between} from './base.js';
+import {add,between,monday} from './base.js';
 import {evidence,rewards,season,xpByEffort} from './rules.js';
 import {goalMetrics} from './season.js';
 
-export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
+export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','week.js','recap.js','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
 const types={html:'text/html',css:'text/css',js:'text/javascript',png:'image/png',woff2:'font/woff2'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
@@ -148,7 +148,10 @@ export function dashboard(store,sync,mode){
         return {date,xp:xp.get(date)??0,steps:item.context.steps,sleepMinutes:item.context.sleepMinutes,bodyBattery:item.context.bodyBattery,busy:item.context.busyMinutes,done:item.current.filter(x=>x.action==='done').length};
       });
       daily.overrides=store.manual(d);
-      send({now,daily,days,added,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status()});return true;
+      // Vanaf vrijdag kun je de volgende week klaarzetten. Op maandag en dinsdag staat je terugblik klaar.
+      const week=monday(now),ahead=add(week,7),weekday=between(week,now),last=add(week,-7);
+      const planNext=weekday>=4&&!store.weekly.get(ahead)?ahead:null,lastXP=weekday<=1?store.play.xpBetween(last,add(week,-1)):0;
+      send({now,daily,days,added,planNext,recap:lastXP?{key:last,xp:lastXP}:null,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status()});return true;
     }
     if(route==='GET season'){send(seasonPage(url.searchParams.get('year')||local()[0].slice(0,4)));return true;}
     if(['POST goal','POST goal-step','POST goal-remove','POST bingo','POST capsule'].includes(route)){
@@ -156,6 +159,10 @@ export function dashboard(store,sync,mode){
       const r=route==='POST goal'?p.saveGoal(b):route==='POST goal-step'?p.stepGoal(b.id,b.value):route==='POST goal-remove'?p.removeGoal(b.id):route==='POST bingo'?p.setBingo(b):p.addCapsule(b);
       store.settle();send({ok:true,id:r.id});return true;
     }
+    if(route==='GET week-plan'){send(store.weekly.view(day(url.searchParams.get('week')||monday(local()[0]))));return true;}
+    if(route==='POST week-plan'){send(store.weekly.choose(b));return true;}
+    if(route==='GET recaps'){send(store.recap.shelf());return true;}
+    if(route==='GET recap'){send(store.recap.build(url.searchParams.get('kind')||'',url.searchParams.get('key')||''));return true;}
     if(route==='GET medals'){send({items:store.medals.overview()});return true;}
     if(route==='POST seen'){send(store.seen(b.ids));return true;}
     if(route==='GET skills'){send({items:store.skills(day(url.searchParams.get('date')||local()[0]))});return true;}

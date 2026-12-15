@@ -20,8 +20,8 @@ export function api(store,key,sync=collector(store.storage),mode='standard') {
       const path=url.pathname;
       if(req.method==='GET' && path==='/health') return send({ok:true,service:'atlas-seasons'});
       if(mode==='demo'){
-        const allowed=req.method==='GET'?[...files.keys(),...['overview','schedule','season','medals','skills','challenges','series','backups'].map(r=>'/ui/'+r)]:
-          ['/v1/context','/v1/checkin',...['goal','goal-step','goal-remove','bingo','capsule','seen','challenge','challenge-archive'].map(r=>'/ui/'+r)];
+        const allowed=req.method==='GET'?[...files.keys(),...['overview','schedule','season','medals','skills','challenges','series','backups','week-plan','recaps','recap'].map(r=>'/ui/'+r)]:
+          ['/v1/context','/v1/checkin',...['goal','goal-step','goal-remove','bingo','capsule','seen','challenge','challenge-archive','week-plan'].map(r=>'/ui/'+r)];
         check(allowed.includes(path),'Deze functie is uitgeschakeld in de demo',403);
       }
       if(await ui.handle(req,res,path,url,send))return;

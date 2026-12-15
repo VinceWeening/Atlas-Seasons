@@ -24,9 +24,9 @@ const names={system:mode==='zima'?'ZimaOS':'Lokale opslag',calendar:'Google Agen
 const pref=k=>localStorage.getItem('atlas-'+k);
 const set=(k,v)=>localStorage.setItem('atlas-'+k,v);
 // Pagina's: titel, icoon, plek in de tabbalk van je telefoon (0 = alleen op groot scherm), gevuld icoon.
-const pages={home:['Vandaag','home',1,'homeFill'],planner:['Agenda','calendar',0],quest:['Challenges','target',2,'questFill'],skills:['Skills','skills',0],medals:['Achievements','trophy',0],chart:['Statistieken','chart',4,'chartFill'],
-  season:['Season','flag',3],link:['Koppelingen','link',0],gear:['Instellingen','gear',0],user:['Profiel','user',5,'userFill'],house:['Home Assistant'],agendas:['Agenda’s']};
-const parents={planner:'home',skills:'user',medals:'user',link:'user',gear:'user',house:'user',agendas:'user'};
+const pages={home:['Vandaag','home',1,'homeFill'],planner:['Agenda','calendar',0],week:['Weekplan','week',0],quest:['Challenges','target',2,'questFill'],skills:['Skills','skills',0],medals:['Achievements','trophy',0],chart:['Statistieken','chart',4,'chartFill'],
+  season:['Season','flag',3],recap:['Wrapped','play',0],link:['Koppelingen','link',0],gear:['Instellingen','gear',0],user:['Profiel','user',5,'userFill'],house:['Home Assistant'],agendas:['Agenda’s']};
+const parents={planner:'home',week:'quest',recap:'season',skills:'user',medals:'user',link:'user',gear:'user',house:'user',agendas:'user'};
 let page='home',state,chosen='',config,timer,serial=0;
 const display=()=>pref('name')||'Speler';
 const initials=()=>esc(display().split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'S');
@@ -77,7 +77,7 @@ async function load(){
 }
 // Pagina's met eigen gegevens tonen eerst wat er al was en verversen daarna.
 const pageData={};
-const remote={quest:()=>api('/ui/challenges'),skills:()=>api('/ui/skills?date='+state.daily.day),medals:()=>api('/ui/medals'),season:()=>api('/ui/season?year='+seasonYear()),chart:()=>api('/ui/series?from='+state.year.year+'-01-01&to='+state.year.year+'-12-31')};
+const remote={week:()=>api('/ui/week-plan?week='+planWeek()),recap:()=>api('/ui/recaps'),quest:()=>api('/ui/challenges'),skills:()=>api('/ui/skills?date='+state.daily.day),medals:()=>api('/ui/medals'),season:()=>api('/ui/season?year='+seasonYear()),chart:()=>api('/ui/series?from='+state.year.year+'-01-01&to='+state.year.year+'-12-31')};
 const waiting='<section class="panel">Laden…</section>';
 async function refresh(){
   const k=page;if(!remote[k])return;
@@ -98,14 +98,14 @@ function sidebar(){
   };
   return '<aside><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span></div>'+
     btn('page:season','<div>'+esc(s.name)+'<small>dag '+s.day+'/'+s.days+'</small></div><sub>'+(chapter?'Chapter '+chapter.number+' · '+esc(chapter.name):'Begint op '+shortDate(s.start))+'</sub>'+meter(s.day,s.days,'Seizoen'),'seasonCard')+
-    '<nav aria-label="Hoofdmenu">'+['home','planner','quest','skills','medals','chart'].map(nav).join('')+'<div class="group">Seizoen</div>'+['season','link','gear','user'].map(nav).join('')+'</nav>'+
+    '<nav aria-label="Hoofdmenu">'+['home','planner','week','quest','skills','medals','chart'].map(nav).join('')+'<div class="group">Seizoen</div>'+['season','recap','link','gear','user'].map(nav).join('')+'</nav>'+
     '<div class="asideend">'+btn('page:user',ring(g.into/g.need,initials())+'<div>'+esc(display())+'<sub>Level '+g.level+' · '+esc(g.rank)+'</sub></div>','account')+(demo?'':small('logout','logout','Afmelden'))+'</div></aside>';
 }
 function heading(){
   const d=state.daily.day,s=state.game.season,today=d===state.now;
   const title=page==='home'&&!today?longDate(d):pages[page][0];
   const sub=page==='home'?(today?longDate(d)+' · week ':'Week ')+weekNumber(d)+' · dag '+s.day+' van '+s.days:
-    page==='quest'?questSub():page==='medals'?state.game.won+' van '+state.game.total+' verzameld':page==='skills'?'Levels tellen over alle seizoenen':page==='chart'?esc(s.name):page==='planner'?'Je week in één overzicht':'';
+    page==='quest'?questSub():page==='medals'?state.game.won+' van '+state.game.total+' verzameld':page==='skills'?'Levels tellen over alle seizoenen':page==='chart'?esc(s.name):page==='planner'?'Je week in één overzicht':page==='week'?'Week '+weekNumber(planWeek())+' · '+shortDate(planWeek())+' tot en met '+shortDate(dayadd(planWeek(),6)):page==='recap'?'Terugkijken op je weken, maanden en seizoenen':'';
   const left=page==='home'?'<div class="dayNav actions">'+small('shift:-1','left','Vorige dag')+(today?'':btn('pick:'+state.now,'Vandaag','ghost'))+small('shift:1','right','Volgende dag')+'</div>':'';
   const right=page==='home'?btn('new',icon('plus')+'<span>Nieuw</span>','soft new','Nieuw'):
     page==='quest'?btn('quest-edit:new',icon('plus')+'<span>Eigen challenge</span>','soft new','Eigen challenge'):
@@ -117,12 +117,13 @@ function render(fetchPage=true){
   const focus=document.activeElement?.dataset?.act;
   const note=demo?'Demo met fictieve gegevens. Wijzigingen verdwijnen als je de demo opnieuw start.':localMode?'Lokaal · gegevens op deze pc · Atlas '+esc(state.daily.version):'';
   root.innerHTML=sidebar()+'<main>'+(note?'<div class="notice">'+note+'</div>':'')+heading()+
-    ({home:homePage,chart:statsPage,quest:questPage,user:profilePage,gear:prefsPage,link:connections,house:housePage,agendas:agendaPage,planner:plannerPage,season:seasonPage,skills:skillsPage,medals:medalsPage}[page])()+'</main>';
+    ({home:homePage,chart:statsPage,quest:questPage,user:profilePage,gear:prefsPage,link:connections,house:housePage,agendas:agendaPage,planner:plannerPage,season:seasonPage,week:weekPage,recap:recapPage,skills:skillsPage,medals:medalsPage}[page])()+'</main>';
   if(focus)[...root.querySelectorAll('[data-act]')].find(el=>el.dataset.act===focus)?.focus({preventScroll:true});
   if(page==='house')inventoryLoad();
   if(page==='agendas')agendaLoad();
   if(page==='planner')plannerLoad();
   if(page==='home')dayLoad();
+  if(page==='week')weekLoad();
   if(page==='gear')backupLoad();
   if(page==='chart')showNow();
   if(fetchPage)refresh();
@@ -277,4 +278,4 @@ document.addEventListener('submit',async ev=>{
 modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();celebrate();}});
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
 (async()=>{if(demo||sessionStorage.atlas||await tailscale())await load();else login();})().catch(e=>{login();error(e);});
-setInterval(()=>{if(state&&!document.hidden&&!modal.open&&!$('#unlock').open&&(page==='link'||page==='home'))load().catch(error);},30000);
+setInterval(()=>{if(state&&!document.hidden&&!modal.open&&!$('#unlock').open&&!$('#story').open&&(page==='link'||page==='home'))load().catch(error);},30000);

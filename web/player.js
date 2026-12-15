@@ -84,7 +84,7 @@ function profilePage(){
   return '<div class="grid"><div class="stack"><section class="panel"><div class="who big">'+ring(g.into/g.need,initials())+'<div><h2>'+esc(display())+'</h2><sub>'+(g.title?esc(g.title)+' · ':'')+esc(g.rank)+'</sub></div></div>'+
     '<div class="xpbar gap"><div><span>Seizoenslevel '+g.level+'</span><span class="mono"><b>'+num(g.into)+'</b> / '+num(g.need)+' XP</span></div>'+meter(g.into,g.need,'Seizoenslevel')+'</div><div class="xpbar gap"><div><span>Lifetime level '+g.lifetime.level+'</span><span class="mono"><b>'+num(g.lifetime.into)+'</b> / '+num(g.lifetime.need)+' XP</span></div>'+meter(g.lifetime.into,g.lifetime.need,'Lifetime level')+'</div>'+
     '<div class="trio"><div><b>'+g.streak+'</b>Dagen op rij</div><div><b>'+num(y.completed)+'</b>Voltooid</div><div><b>'+(g.nextRank?'lv '+g.nextRank.from:'—')+'</b>'+(g.nextRank?esc(g.nextRank.name):'Hoogste rang')+'</div></div></section>'+prizePanel()+'</div>'+
-    '<section class="panel"><div class="menuList">'+item('skills','skills','Tien skills met een eigen level')+item('medals','trophy',g.won+' van '+g.total+' verzameld')+item('planner','calendar','Je week in één overzicht')+item('link','link',active+' actief'+(errors?' · '+errors+' controleren':''))+item('gear','gear','Naam, beweging en back-ups')+'</div></section></div>';
+    '<section class="panel"><div class="menuList">'+item('skills','skills','Tien skills met een eigen level')+item('medals','trophy',g.won+' van '+g.total+' verzameld')+item('planner','calendar','Je week in één overzicht')+item('week','week','Modus, doelen en voorstellen')+item('recap','play','Je week, maand en seizoen terugkijken')+item('link','link',active+' actief'+(errors?' · '+errors+' controleren':''))+item('gear','gear','Naam, beweging en back-ups')+'</div></section></div>';
 }
 function prefsPage(){
   return '<form class="panel narrow" id="prefs"><h3>Weergave</h3><p>Deze voorkeuren gelden voor dit apparaat.</p><label>Weergavenaam<input name="name" maxlength="28" required autocomplete="off" value="'+esc(display())+'"></label>'+
@@ -117,7 +117,7 @@ function showReveal(list){
 }
 function celebrate(){
   const fresh=state?.game.fresh??[];
-  if(!fresh.length||reveal.open||modal.open||document.hidden)return;
+  if(!fresh.length||document.querySelector('dialog[open]')||document.hidden)return;
   const list=fresh.length>3?fresh:fresh.slice(0,1);
   state.game.fresh=fresh.filter(a=>!list.includes(a));
   showReveal(list);
