@@ -1,10 +1,12 @@
-# Atlas Seasons · 0.4
+# Atlas Seasons · 0.4.1
 
 Persoonlijk dagdashboard voor één gebruiker met routines, seizoensstatistieken en optionele datakoppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
 ## Lokaal bekijken
 
-Download en pak de broncode uit. Op Windows met Node 24 dubbelklik je op **Atlas-lokaal.cmd**. Open zo nodig http://127.0.0.1:8792 en vul de eenmalige code uit de terminal in. Sluit het venster om de lokale server te stoppen. De gegevens in data/local staan los van de server. API-sleutels die je lokaal instelt, worden niet overgezet naar ZimaOS.
+**Zonder inloggen** — Start Atlas-demo.cmd of voer `node demo.js` uit en open http://127.0.0.1:8793. Deze demo gebruikt fictieve gegevens in het geheugen. Koppelingen staan hier uit. Bij herstart beginnen de daggegevens opnieuw.
+
+**Eigen gegevens** — Download en pak de broncode uit. Op Windows met Node 24 dubbelklik je op **Atlas-lokaal.cmd**. Open zo nodig http://127.0.0.1:8792 en vul de eenmalige code uit de terminal in. Druk in de terminal op Enter om een verlopen code te vervangen. Sluit het venster om de lokale server te stoppen. De gegevens in data/local staan los van de server. API-sleutels die je lokaal instelt, worden niet overgezet naar ZimaOS.
 
 Vanuit VS Code kan het ook op ieder platform met de standaard poort 8791.
 
@@ -36,8 +38,8 @@ Houd de SSH-sessie open en open op je laptop http://127.0.0.1:8791. Controleer i
 
 - Vandaag toont dagadvies op basis van regels, een inklapbare spelerskaart, stappen, slaap, energie, bezette tijd en weekdoelen. Check-in corrigeert gemeten waarden. Leegmaken herstelt de bronwaarde.
 - Bij Challenges kun je voltooien, accepteren, overslaan of uitstellen. Uitstellen registreert een keuze zonder een afspraak te verplaatsen.
-- Statistieken en Profiel gebruiken het kalenderjaar van de geselecteerde dag. Instellingen bewaren naam en kaartvoorkeur in de browser.
-- Koppelingen toont per dienst de laatste synchronisatie en fouten. Leeggelaten sleutels blijven bewaard. Na een adreswijziging is een nieuwe sleutel verplicht. Klik op Opslaan en daarna op Test huidige koppeling. Uitschakelen bewaart de configuratie.
+- Statistieken en Profiel gebruiken het kalenderjaar van de geselecteerde dag. In Statistieken kun je per week wisselen tussen stappen, slaap, Body Battery en agenda. Gemiddelden slaan ontbrekende waarden over. Instellingen bewaren naam en kaartvoorkeur in de browser.
+- Koppelingen toont per dienst de laatste synchronisatie en fouten. Leeggelaten sleutels blijven bewaard. Na een adreswijziging is een nieuwe sleutel verplicht. Zet de dienst aan en kies **Opslaan en testen**. Dit bewaart de instellingen ook als de test mislukt. **Test opgeslagen gegevens** gebruikt de laatst opgeslagen waarden. Uitschakelen bewaart de configuratie.
 - Voor Google, Spotify en Strava gebruik je Verbinden. Verleen toestemming bij de dienst en plak uitsluitend in de app de volledige lokale terugkeer-URL. De bestaande configuratie blijft tot afronding actief. Voor Home Assistant eerst adres en token opslaan, dan Sensoren zoeken. De XML- en JSON-import blijven bestandsgestuurd.
 - Zie [SOURCES.md](SOURCES.md) voor de vereisten per bron. Sleutels en OAuth-gegevens blijven als bestanden in data staan, ook in lokale back-ups. Houd deze mappen privé.
 

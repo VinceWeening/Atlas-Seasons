@@ -1,7 +1,8 @@
 {
   "version":"0.2.0",
   "configurations":[
-    {"name":"Atlas lokaal (lege testdata)","type":"node","request":"launch","program":"${workspaceFolder}/server.js","cwd":"${workspaceFolder}","env":{"PORT":"8792","DATA_DIR":"data/local-test"},"console":"integratedTerminal"},
+    {"name":"Atlas lokaal (eigen gegevens)","type":"node","request":"launch","args":["--local"],"program":"${workspaceFolder}/server.js","cwd":"${workspaceFolder}","env":{"PORT":"8792","DATA_DIR":"data/local"},"console":"integratedTerminal"},
+    {"name":"Atlas demo (zonder sleutels)","type":"node","request":"launch","program":"${workspaceFolder}/demo.js","cwd":"${workspaceFolder}","console":"integratedTerminal"},
     {"name":"Tests","type":"node","request":"launch","runtimeArgs":["--test"],"console":"integratedTerminal"}
   ]
 }

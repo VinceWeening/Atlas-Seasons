@@ -43,28 +43,29 @@ while read -r hash file; do
 done <<'FILES'
 b8caa0733913218df3167e6c72cd3411b1cd03bd0adde92c1b9008a4aa7132fc  client.js
 de96ad15a661abdbcef937c4d471228fa40161e7a863f7f8d83d38ef38e94d1b  collection.test.js
-901180742cc835a151d146c4a93615038d74762dd8ad822cfa2e9e7f6e88728a  dashboard.js
-0b19324ea8f60de3f801055d5b28ecdf116218d43742ce81b70c7d1e70fd6d18  dashboard.test.js
-c7412eb38bd2a66477d242f53e4693dde628b06b1a31965eccd07f218e3f05fc  pair.js
-83b155e5be4a8331b322b225eb81c950a82d6eb6e948923b23a193ebc7822a52  server.js
+24e3026f6539a6f275002855b8d1897e7badb6108c9e4a7f108c4b69d4f0ca6a  dashboard.js
+a1a39f091326764d59cef940d11d212b51157daf85b59e79ee1b3a0fae45c842  dashboard.test.js
+00e6d7a6db4c9a164ded37a23bcc6e188dd9f07c9edd764382f18104723530ca  pair.js
+4b3786e611c61379aafee6aae8bf51d7b7d5d82ab4f459c09946d4a0bfd801bf  demo.js
+3f79f108c8f1caf4ddc72be4a5ec4656e3f5928a78c72105ca22b44b7eb0a659  server.js
 c4f9e966f39fb0ffc47a8a6862de87dc2ce400c58f69eb58005235f4bd98c1ba  setup.js
-b87369f0fd5963032e8d3f2a5f4396f1783e653eb5ad62215004a2acc0c7dcc5  store.js
+4407ff4ab19d3334ffb108e037773a9d20a534da58c25ce6f913ed04dd1b66ad  store.js
 588369ba54c347d9663d84769fdea00c914fc5deb46a96e6404abbb6668082db  test.js
 d7fd5c85003016b99bb0c9e7e1735bb1aef50ed0ee65abe3f66eab605d93afb7  collect/import.js
 35d62f2fc24ed1f83b111fb003ff66ec8f4490fbc4989234fe898049d578999a  collect/providers.js
 175505b4e79904f460311634301cb9821782a212712a9a04d340ce9bcbe25a76  collect/settings.js
 d9a0b9a91957ac4244a9a80b64c0ebf771ececf24fe396eedfdd542e164a36f7  collect/storage.js
 a98867d2de13f415831a793ea084042df40b70e0d347c99f754f69c30d3809bb  collect/sync.js
-dc3af103f7aeb705898f335aea59c111a48045930d1a7d1dda03cd5789a8dad8  web/app.js
+3c9d83e2f426ffdc962728db602f7981005350ba3964080bf444f47126f6d6ac  web/app.js
 aa4dfb5808877203c820d19adf9c22b5e7c1ac6db00f5c8941571d0ee29df23a  web/art.js
 3cc2652adb80862e422e063a090511b2bd64511fddb9de82898df6f8fd728746  web/index.html
-d12b631a40c18fdf4069fe9bb9e7ddca711b97345739a5809a373bc3b48d05e9  web/style.css
+449fdb426493f6c1bc844ccb5788edff7ee5b5d6a8e960d53ca1e0f06d9fcb11  web/style.css
 d832be22f8143541034c6eccff2958eac45475438482580b2ef63766c9868345  routines.json
-2dc50a0c961801684521ad03354adbd376d7eee6dd8d3e09022e79a5364a7ad4  package.json
+bf6136325df9dd1c93dcfa8ffc0a6a4a0684a1fb148621c76d78afb31ce4ca7a  package.json
 f5da7476c2aaaa56581551c94598e1e9918872a0c70fadb13d708939057a0444  .gitignore
-4734833c9e353a0a43c0d12b665ee55523dadd77bbfbbb7dc55f00a7650a77c1  .vscode/launch.json
+35205142a1fce0e07bc9dc9cecd73fdec5882f0a6872fad665397d079d1c20da  .vscode/launch.json
 a073482a5ceaa975593f7edb61c04bc59254da96a7e90c977a69c456235943cd  SOURCES.md
-f2e5cc512cf55e233628d75fa88a1b672216fd54cb368695baf77b6a43d66465  README.md
+cc1176a19eaea5075279c10f3017d16bc22943b7636d3a2b68a5fb555e9a95bb  README.md
 FILES
 chown -R 1000:1000 "$work"
 image=$(docker inspect -f '{{.Image}}' "$name")
@@ -85,7 +86,7 @@ while [ "$n" -lt 20 ]; do
     docker exec -w /seasons/app "$name" node client.js day >/dev/null 2>&1 &&
     docker exec -w /seasons/app "$name" node client.js wrapped >/dev/null 2>&1; then
     state=done
-    echo "OK - Atlas Seasons 0.4.0 actief. Vorige map: $backup"
+    echo "OK - Atlas Seasons 0.4.1 actief. Vorige map: $backup"
     echo "Verbindingscode: sudo docker exec atlas-seasons node pair.js"
     exit 0
   fi

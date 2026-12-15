@@ -39,12 +39,12 @@ function edited(name,input){
   c[name]=next;
   return c;
 }
-export function dashboard(store,sync){
+export function dashboard(store,sync,mode){
   const sessions=new Map(),pending=new Map();
   function valid(token){
     for(const [k,end] of sessions)if(end<Date.now())sessions.delete(k);
     for(const [k,item] of pending)if(item.until<Date.now())pending.delete(k);
-    return sessions.has(token);
+    return mode==='demo'?token==='demo':sessions.has(token);
   }
   async function handle(req,res,path,url,send){
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -53,7 +53,8 @@ export function dashboard(store,sync){
     if(req.method==='GET'&&files.has(path)){
       const file=files.get(path);
       res.setHeader('content-type',types[file.split('.')[1]]+'; charset=utf-8');
-      res.end(readFileSync(new URL('./web/'+file,import.meta.url)));return true;
+      const content=readFileSync(new URL('./web/'+file,import.meta.url),'utf8');
+      res.end(file==='index.html'?content.replace('<html lang="nl">','<html lang="nl" data-mode="'+mode+'">'):content);return true;
     }
     if(!path.startsWith('/ui/'))return false;
     const token=req.headers.authorization?.replace(/^Bearer /,'');
@@ -79,7 +80,7 @@ export function dashboard(store,sync){
       const days=Array.from({length:7},(_,i)=>{
         const date=new Date(Date.parse(daily.week.week)+86400000*i).toISOString().slice(0,10);
         const item=store.today(date);
-        return {date,busy:item.context.busyMinutes,done:item.current.filter(x=>x.action==='done').length};
+        return {date,steps:item.context.steps,sleepMinutes:item.context.sleepMinutes,bodyBattery:item.context.bodyBattery,busy:item.context.busyMinutes,done:item.current.filter(x=>x.action==='done').length};
       });
       daily.overrides=store.manual(d);send({now,daily,days,year:store.wrapped(d.slice(0,4)),status:sync.status()});return true;
     }

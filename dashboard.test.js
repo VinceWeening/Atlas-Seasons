@@ -11,7 +11,13 @@ test('Browser pair, redaction, OAuth, overrides, sensor protection and logout',a
   const {api}=await import('./server.js');
   const {save,read}=await import('./collect/settings.js');
   const db=open(':memory:',()=>config('routines.json'));
-  const server=api(db,'unit-key');
+  const {collector}=await import('./collect/sync.js');
+  const {settings}=await import('./collect/settings.js');
+  const sync=collector(db.storage,settings,{hevy:async c=>{
+    if(c.hevy.key!=='sensitive')throw Error('HTTP 401');
+    return {'2026-01-01':{workouts:1}};
+  }});
+  const server=api(db,'unit-key',sync);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>{server.close();db.close();rmSync(dir,{recursive:true,force:true});});
   const base='http://127.0.0.1:'+server.address().port;
@@ -34,6 +40,12 @@ test('Browser pair, redaction, OAuth, overrides, sensor protection and logout',a
   assert.equal((await source('home',{token:'',enabled:false})).status,200);
   assert.equal(read('sources').home.token,'sensitive');
   assert.equal((await source('hevy',{key:'sensitive',enabled:true})).status,200);
+  const verify=async()=> (await (await call('/ui/test',{name:'hevy'})).json()).sources.hevy;
+  assert.equal((await verify()).rows,1);
+  await source('hevy',{key:'wrong'});
+  assert.equal((await verify()).error,'HTTP 401');
+  await source('hevy',{key:'sensitive'});
+  assert.equal((await verify()).failures,0);
   assert.equal((await call('/ui/settings')).status,200);
   assert.ok(!(await (await call('/ui/settings')).text()).includes('sensitive'));
   assert.equal((await call('/ui/source',{name:'spotify',values:{enabled:true,clientId:'example'},connect:true})).status,200);
@@ -43,7 +55,24 @@ test('Browser pair, redaction, OAuth, overrides, sensor protection and logout',a
   const report=await (await call('/ui/overview')).json();
   assert.equal(report.daily.overrides.steps,2345);
   assert.equal(report.days.length,7);
+  assert.equal(report.days.find(x=>x.date===report.now).steps,2345);
   assert.equal((await call('/ui/logout',{})).status,200);
   assert.equal((await call('/ui/settings')).status,401);
   assert.equal((await call('/v1/day')).status,401);
+});
+
+test('Demo uses disposable data and blocks credentials, sync and pairing',async t=>{
+  const {preview}=await import('./demo.js');
+  const demo=preview();
+  await new Promise(resolve=>demo.listen(0,'127.0.0.1',resolve));
+  t.after(()=>demo.close());
+  const base='http://127.0.0.1:'+demo.address().port;
+  const call=(path,body)=>fetch(base+path,{method:body?'POST':'GET',headers:{authorization:'Bearer demo','content-type':'application/json'},body:JSON.stringify(body)});
+  assert.match(await (await call('/')).text(),/data-mode="demo"/);
+  for(const path of ['/ui/settings','/ui/sensors'])assert.equal((await call(path)).status,403);
+  for(const path of ['/ui/pair','/ui/source','/ui/test','/ui/callback','/v1/sync'])assert.equal((await call(path,{})).status,403);
+  const report=async()=> (await call('/ui/overview')).json();
+  assert.equal((await report()).daily.context.steps,6840);
+  assert.equal((await call('/v1/context',{steps:0})).status,200);
+  assert.equal((await report()).daily.context.steps,0);
 });

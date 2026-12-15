@@ -1,3 +1,4 @@
+import {issueCode} from './pair.js';
 import {dashboard} from './dashboard.js';
 import {collector} from './collect/sync.js';
 import http from 'node:http';
@@ -6,8 +7,8 @@ import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {open,config,check,local,day} from './store.js';
 
-export function api(store,key,sync=collector(store.storage)) {
-  const ui=dashboard(store,sync);
+export function api(store,key,sync=collector(store.storage),mode='standard') {
+  const ui=dashboard(store,sync,mode);
   const expected=Buffer.from('Bearer '+key);
   return http.createServer(async(req,res)=>{
     res.setHeader('content-type','application/json; charset=utf-8');
@@ -17,6 +18,10 @@ export function api(store,key,sync=collector(store.storage)) {
       const url=new URL(req.url,'http://localhost');
       const path=url.pathname;
       if(req.method==='GET' && path==='/health') return send({ok:true,service:'atlas-seasons'});
+      if(mode==='demo'){
+        const allowed=req.method==='GET'?['/','/style.css','/art.js','/app.js','/ui/overview']:['/v1/context','/v1/checkin'];
+        check(allowed.includes(path),'Deze functie is uitgeschakeld in de demo',403);
+      }
       if(await ui.handle(req,res,path,url,send))return;
       const actual=Buffer.from(req.headers.authorization??'');
       check((actual.length===expected.length && timingSafeEqual(actual,expected)) || ui.valid(req.headers.authorization?.replace(/^Bearer /,'')),'Token vereist',401);
@@ -58,8 +63,9 @@ export function api(store,key,sync=collector(store.storage)) {
   });
 }
 
-if(import.meta.url===pathToFileURL(process.argv[1]).href) {
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   process.umask(0o077);
+  const localRun=process.argv.includes('--local');
   const dir=process.env.DATA_DIR||'data';
   mkdirSync(dir,{recursive:true});
   const file=dir+'/token';
@@ -73,13 +79,28 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href) {
   }
   const store=open(dir+'/seasons.sqlite',settings);
   const sync=collector(store.storage);
-  const server=api(store,key,sync);
+  const server=api(store,key,sync,localRun?'local':process.cwd()==='/seasons/app'?'zima':'standard');
   const collect=()=>sync.sync().catch(()=>console.error('Syncfout'));
-  collect();
-  store.tick();
-  const task=setInterval(()=>{try{collect();store.tick();}catch(e){console.error(e.message);}},60000);
-  server.listen(Number(process.env.PORT||8791),process.env.HOST||'127.0.0.1',()=>console.log('Atlas Seasons v0.4.0 klaar'));
+  let task;
+  const port=Number(process.env.PORT||8791);
+  server.once('error',e=>{
+    console.error(e.code==='EADDRINUSE'?'Poort '+port+' is al bezet. Kijk in het andere Atlas-venster.':e.message);
+    process.exitCode=1;
+  });
+  server.listen(port,localRun?'127.0.0.1':process.env.HOST||'127.0.0.1',()=>{
+    console.log('Atlas Seasons v0.4.1 klaar');
+    if(localRun){
+      console.log('Lokaal op http://127.0.0.1:'+server.address().port+' | Eigen database, los van ZimaOS.');
+      issueCode();
+      console.log('Druk in dit venster op Enter voor een nieuwe code.');
+      process.stdin.on('data',issueCode);
+    }
+    collect();
+    store.tick();
+    task=setInterval(()=>{try{collect();store.tick();}catch(e){console.error(e.message);}},60000);
+  });
   for(const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>{
+    if(localRun)process.stdin.pause();
     clearInterval(task);
     server.close(()=>store.close());
   });
