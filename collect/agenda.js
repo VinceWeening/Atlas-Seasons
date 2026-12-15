@@ -3,7 +3,7 @@ import {lookup} from 'node:dns/promises';
 import {isIP} from 'node:net';
 import {Worker} from 'node:worker_threads';
 import {randomUUID} from 'node:crypto';
-import {bearer,ensure,get,save,settings} from './settings.js';
+import {bearer,ensure,get,read,save,settings} from './settings.js';
 
 export function subscription(value){
   ensure(typeof value==='string'&&value.length<=4096,'calendar');
@@ -66,12 +66,13 @@ export function agendaInfo(c){
 }
 export async function googleList(c){
   const access=await bearer('google',c);
-  let pageToken;const items=[];
+  // De eigen agenda met geplande challenges telt niet mee: Atlas toont die planning zelf al.
+  let pageToken;const items=[],own=read('planning')?.calendar;
   for(let i=0;i<10;i++){
     const query=new URLSearchParams({maxResults:250,fields:'items(id,primary,summary,summaryOverride,selected),nextPageToken'});
     if(pageToken)query.set('pageToken',pageToken);
     const data=await get('https://www.googleapis.com/calendar/v3/users/me/calendarList?'+query,{headers:{authorization:'Bearer '+access}});
-    for(const entry of data.items||[])items.push({id:entry.primary?'primary':entry.id,name:entry.summaryOverride||entry.summary||entry.id,raw:entry.id,visible:entry.selected===true});
+    for(const entry of data.items||[])if(!own||entry.id!==own)items.push({id:entry.primary?'primary':entry.id,name:entry.summaryOverride||entry.summary||entry.id,raw:entry.id,visible:entry.selected===true});
     pageToken=data.nextPageToken;
     if(!pageToken)return items;
   }

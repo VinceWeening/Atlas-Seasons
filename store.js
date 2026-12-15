@@ -1,8 +1,9 @@
 import {tables} from './collect/storage.js';
+import {outbox} from './collect/planning.js';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {dirname} from 'node:path';
-import {add,check,day,local,monday,number,version} from './base.js';
+import {add,check,day,local,monday,number,planTime,version} from './base.js';
 import {level,rankOf,ranks,season,skillCost,skills} from './rules.js';
 import {challenges} from './challenges.js';
 import {run,seasons} from './season.js';
@@ -109,7 +110,7 @@ export function open(file,settings) {
   // Je laatste keuze per challenge op een dag, met de bron of de geplande tijd.
   function current(d) {
     return all('SELECT routine,action,xp,reason FROM latest WHERE day=?',d).map(({reason,...x})=>({...x,via:x.action==='done'&&reason.startsWith('auto:')?reason.slice(5):null,
-      at:x.action==='accept'&&/^om ([01]\d|2[0-3]):[0-5]\d$/.test(reason)?reason.slice(3):null}));
+      at:x.action==='accept'?planTime(reason):null}));
   }
   function today(d,health) {
     const p=plan(d), info=context(d), c=settings();
@@ -273,7 +274,7 @@ export function open(file,settings) {
     if(file!==':memory:')try{backup(dirname(file),path=>db.prepare('VACUUM INTO ?').run(path),d);}
     catch(e){console.error('Back-up mislukt:',e.message);}
   }
-  return {manual,storage,plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,weekly,recap,skills:skillList,
+  return {manual,storage,outbox:outbox(db,quests.list),plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,weekly,recap,skills:skillList,
     backups:()=>file===':memory:'?[]:backups(dirname(file)),
     original:d=>JSON.parse(db.prepare('SELECT data FROM plans WHERE week=?').get(monday(day(d)))?.data??'null'),
     history:d=>all('SELECT * FROM log WHERE day=? ORDER BY seq',day(d)),close:()=>db.close()};

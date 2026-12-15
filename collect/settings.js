@@ -4,7 +4,7 @@ import {randomBytes,createHash} from 'node:crypto';
 export const dir=process.env.DATA_DIR||'data';
 export const defaults={
   system:{enabled:true},
-  calendar:{enabled:false,ids:['primary'],titles:false},gmail:{enabled:false},
+  calendar:{enabled:false,ids:['primary'],titles:false,write:false},gmail:{enabled:false},
   google:{clientId:'',clientSecret:''},
   strava:{enabled:false,clientId:'',clientSecret:'',includePrivate:false},
   spotify:{enabled:false,clientId:''},
@@ -56,7 +56,7 @@ async function exchange(k,c,fields){
 export function authorize(k,c){
   const {client_id}=identity(k,c);
   let scope=k==='spotify'?'user-read-recently-played':c.strava.includePrivate?'activity:read_all':'activity:read';
-  if(k==='google')scope=[c.calendar.enabled?'calendar.events.freebusy':'',c.calendar.enabled?'calendar.calendarlist.readonly':'',c.calendar.enabled&&c.calendar.titles?'calendar.events.readonly':'',c.gmail.enabled?'gmail.readonly':'']
+  if(k==='google')scope=[c.calendar.enabled?'calendar.events.freebusy':'',c.calendar.enabled?'calendar.calendarlist.readonly':'',c.calendar.enabled&&c.calendar.titles?'calendar.events.readonly':'',c.calendar.enabled&&c.calendar.write?'calendar.app.created':'',c.gmail.enabled?'gmail.readonly':'']
     .filter(Boolean).map(s=>'https://www.googleapis.com/auth/'+s).join(' ');
   ensure(scope,'config');
   const state=randomBytes(24).toString('hex');

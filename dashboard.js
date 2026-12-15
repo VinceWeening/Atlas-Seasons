@@ -49,7 +49,7 @@ function edited(name,input){
   c[name]=next;
   return c;
 }
-export function dashboard(store,sync,mode){
+export function dashboard(store,sync,mode,planning=null){
   const hub=inventory();
   const current=liveHealth(hub);
   async function dayReport(d){
@@ -151,7 +151,7 @@ export function dashboard(store,sync,mode){
       // Vanaf vrijdag kun je de volgende week klaarzetten. Op maandag en dinsdag staat je terugblik klaar.
       const week=monday(now),ahead=add(week,7),weekday=between(week,now),last=add(week,-7);
       const planNext=weekday>=4&&!store.weekly.get(ahead)?ahead:null,lastXP=weekday<=1?store.play.xpBetween(last,add(week,-1)):0;
-      send({now,daily,days,added,planNext,recap:lastXP?{key:last,xp:lastXP}:null,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status()});return true;
+      send({now,daily,days,added,planNext,recap:lastXP?{key:last,xp:lastXP}:null,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status(),planning:planning?.status()??null});return true;
     }
     if(route==='GET season'){send(seasonPage(url.searchParams.get('year')||local()[0].slice(0,4)));return true;}
     if(['POST goal','POST goal-step','POST goal-remove','POST bingo','POST capsule'].includes(route)){
@@ -184,7 +184,7 @@ export function dashboard(store,sync,mode){
       if(mode==='demo'){send(sync.agenda(d));return true;}
       send(await schedule(settings(),midnight(d),midnight(shift(d,7))));return true;
     }
-    if(route==='GET agendas'){send(agendaInfo(settings()));return true;}
+    if(route==='GET agendas'){send({...agendaInfo(settings()),planning:planning?.status()??null});return true;}
     if(route==='GET google-list'){
       try{send({items:await googleList(settings())});}
       catch{check(false,'Verbind Google opnieuw met Agenda ingeschakeld om de lijst te lezen. Bestaande keuzes blijven behouden.',502);}
@@ -241,6 +241,7 @@ export function dashboard(store,sync,mode){
         c.gmail.enabled=b.gmail;c.calendar.enabled=b.calendar;
         if(b.ids)c.calendar=edited('calendar',{ids:b.ids,enabled:b.calendar}).calendar;
         if(typeof b.titles==='boolean')c.calendar.titles=b.titles;
+        if(typeof b.write==='boolean')c.calendar.write=b.write;
       }
       if(b.connect){
         check(['google','spotify','strava'].includes(b.name),'Geen OAuth-bron');

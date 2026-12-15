@@ -159,7 +159,7 @@ async function source(k){
   let href=links[k];
   if(loc[k]&&/^https?:\/\//i.test(o.url))href=o.url.replace(/\/$/,'')+loc[k];
   if(href)html+='<a rel="noopener noreferrer" target="_blank" href="'+esc(href)+'">Open '+esc(names[k]||'Google Cloud')+' ↗</a>';
-  html+='<form id="source" data-name="'+k+'">'+(k==='google'?toggle('calendar','Agenda',config.calendar.enabled)+toggle('titles','Afspraaktitels lezen (opnieuw verbinden)',config.calendar.titles)+toggle('gmail','Gmail',config.gmail.enabled):toggle('enabled','Ingeschakeld',o.enabled||(k==='home'&&!o.token)));
+  html+='<form id="source" data-name="'+k+'">'+(k==='google'?toggle('calendar','Agenda',config.calendar.enabled)+toggle('titles','Afspraaktitels lezen (opnieuw verbinden)',config.calendar.titles)+toggle('write','Planning in Google Agenda zetten (opnieuw verbinden)',config.calendar.write)+toggle('gmail','Gmail',config.gmail.enabled):toggle('enabled','Ingeschakeld',o.enabled||(k==='home'&&!o.token)));
   for(const field of fields[k].split(' ').filter(Boolean)){
     const secret=['key','token','clientSecret'].includes(field);
     if(field==='includePrivate'){html+=toggle(field,labels[field],o[field]);continue;}
@@ -170,6 +170,7 @@ async function source(k){
     html+='</label>';
   }
   if(k==='home'&&o.enabled)html+=btn('page:house','Apparaten en entiteiten','soft');
+  if(k==='google')html+='<p>Atlas zet geplande challenges in een eigen agenda Atlas Seasons en kan je andere afspraken niet wijzigen.</p>';
   if(oauth)html+='<p>Bij nieuwe clientgegevens of andere rechten kies je Verbinden. Alleen opslaan behoudt bestaande toestemming.</p>';
   html+='<div class="actions"><button class="primary" value="save">Opslaan</button>'+(oauth?'<button value="connect" class="soft">Verbinden</button>':'<button value="verify" class="soft">Opslaan en testen</button>')+btn('test:'+k,'Test opgeslagen gegevens','ghost')+'</div><p id="result"></p></form>';
   show(names[k]||'Google',html);
@@ -226,7 +227,7 @@ async function choice(id,act,reason=''){
   const before=state.game.level,r=await api('/v1/checkin',{date:state.daily.day,routine:id,action:act,reason});
   modal.close();await load();
   if(act==='done')toast(state.game.level>before?'Level '+state.game.level+' bereikt · +'+r.xp+' XP':'Voltooid · +'+r.xp+' XP','undo:'+id,'Ongedaan maken');
-  else toast({undo:'Weer open',accept:'Staat op je planning',defer:'Uitgesteld',skip:'Overgeslagen'}[act]);
+  else toast({undo:'Weer open',accept:'Staat op je planning'+(state.planning?.enabled&&!state.planning.error?' en komt in Google Agenda':''),defer:'Uitgesteld',skip:'Overgeslagen'}[act]);
 }
 function error(e){
   const box=modal.open?modal.querySelector('.warning'):!state?root.querySelector('.warning'):null;
@@ -258,7 +259,7 @@ document.addEventListener('submit',async ev=>{
         else if(v!==undefined)values[field]=v.trim();
       }
       if(name==='home'){inventoryData=null;if(page==='house')page='link';}
-      const result=await api('/ui/source',{name,values,connect:submit?.value==='connect',calendar:fd.has('calendar'),titles:fd.has('titles'),gmail:fd.has('gmail'),ids:obj.ids?.split(',').map(s=>s.trim())});
+      const result=await api('/ui/source',{name,values,connect:submit?.value==='connect',calendar:fd.has('calendar'),titles:fd.has('titles'),write:fd.has('write'),gmail:fd.has('gmail'),ids:obj.ids?.split(',').map(s=>s.trim())});
       if(submit?.value==='verify'){
         await source(name);
         await action('test:'+name);

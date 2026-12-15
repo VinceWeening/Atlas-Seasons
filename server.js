@@ -2,18 +2,21 @@ import {issueCode} from './pair.js';
 import {dashboard,files} from './dashboard.js';
 import {applyRestore} from './backup.js';
 import {collector} from './collect/sync.js';
+import {planner} from './collect/planning.js';
 import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {open,config,check,local,day,version} from './store.js';
 
-export function api(store,key,sync=collector(store.storage),mode='standard') {
-  const ui=dashboard(store,sync,mode);
+export function api(store,key,sync=collector(store.storage),mode='standard',planning=null) {
+  const ui=dashboard(store,sync,mode,planning);
   const expected=Buffer.from('Bearer '+key);
   const server=http.createServer(async(req,res)=>{
     res.setHeader('content-type','application/json; charset=utf-8');
     res.setHeader('cache-control','no-store');
+    // Elke wijziging kan je planning raken. De planner verstuurt alleen verschillen.
+    if(req.method==='POST')res.once('finish',()=>planning?.soon());
     function send(data,status=200) {res.writeHead(status); res.end(JSON.stringify(data));}
     try {
       const url=new URL(req.url,'http://localhost');
@@ -87,8 +90,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   if(previous)console.log('Back-up teruggezet. Je vorige gegevens staan in '+previous);
   const store=open(dir+'/seasons.sqlite',settings);
   const sync=collector(store.storage);
-  const server=api(store,key,sync,localRun?'local':process.cwd()==='/seasons/app'?'zima':'standard');
-  const collect=()=>sync.sync().catch(()=>console.error('Syncfout'));
+  const planning=planner(store.outbox,{name:localRun?'Atlas Seasons (laptop)':'Atlas Seasons'});
+  const server=api(store,key,sync,localRun?'local':process.cwd()==='/seasons/app'?'zima':'standard',planning);
+  const collect=()=>{sync.sync().catch(()=>console.error('Syncfout'));planning.sync().catch(()=>console.error('Planningfout'));};
   let task;
   const port=Number(process.env.PORT||8791);
   server.once('error',e=>{

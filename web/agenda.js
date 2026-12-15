@@ -1,5 +1,16 @@
 'use strict';
 
+// Vertelt of je geplande challenges ook in Google Agenda komen, en wat je anders kunt doen.
+function planningState(p){
+  if(!p)return '';
+  if(!p.enabled)return btn('planning-on',icon('calendar')+'Ook in Google Agenda zetten','ghost');
+  if(p.error==='consent')return btn('planning-on',icon('calendar')+'Google Agenda: opnieuw verbinden','soft');
+  return '<span class="tag '+(p.error?'wait':'good')+'">'+(p.error?'Google is niet bereikbaar, Atlas probeert het opnieuw':'Planning komt ook in Google Agenda')+'</span>';
+}
+Object.assign(handlers,{async 'planning-on'(){
+  await source('google');
+  for(const name of ['calendar','write'])modal.querySelector('[name='+name+']').checked=true;
+}});
 function agendaPage(){
   return '<div class="switches modulebar">'+btn('page:planner',icon('calendar')+' Naar agenda','soft')+btn('page:link','Koppelingen','soft')+btn('cal-add',icon('plus')+' Abonnement','primary')+'</div><div id="agendaList">Agenda’s ophalen…</div>';
 }
@@ -8,7 +19,7 @@ async function agendaLoad(){
   try{
     const c=await api('/ui/agendas');
     if(target!==$('#agendaList'))return;
-    const google='<section class="panel"><h3>Google Agenda</h3><p>'+(c.google?c.ids.length+' geselecteerd voor je weekplanning':'Geen Google-agenda actief')+'</p><div id="googleRows"></div>'+
+    const google='<section class="panel"><h3>Google Agenda</h3><p>'+(c.google?c.ids.length+' geselecteerd voor je weekplanning':'Geen Google-agenda actief')+'</p><p>'+planningState(c.planning)+'</p><div id="googleRows"></div>'+
       '<div class="switches">'+btn('cal-list','Agenda’s kiezen','primary')+btn('source:calendar','Google koppelen','soft')+'</div></section>';
     const list=c.feeds.map(x=>'<div class="subscription"><h4>'+esc(x.name)+'</h4><p>'+(x.busy?'Telt mee voor je planning':'Alleen bekijken')+'</p><div class="switches">'+
       btn('cal-view:'+x.id,'Komende 15 dagen','soft')+btn((x.busy?'cal-off:':'cal-on:')+x.id,x.busy?'Niet meetellen':'Meetellen','soft')+btn('cal-remove:'+x.id,'Verwijderen','soft')+'</div></div>').join('');

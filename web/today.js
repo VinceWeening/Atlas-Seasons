@@ -200,7 +200,8 @@ function weekPanel(){
 function weekNotes(){
   const note=(act,k,title,text)=>btn(act,'<i class="tile">'+icon(k)+'</i><span><b>'+title+'</b><sub>'+text+'</sub></span>'+icon('right'),'panel noteCard');
   if(!isToday())return '';
-  return (state.planNext?note('week-open:'+state.planNext,'week','Plan week '+weekNumber(state.planNext),'Atlas heeft een voorstel voor je klaar'):'')+
+  const google=state.planning?.error==='consent'?note('planning-on','calendar','Google Agenda vraagt toestemming','Je planning komt er nu niet in. Verbind opnieuw'):'';
+  return google+(state.planNext?note('week-open:'+state.planNext,'week','Plan week '+weekNumber(state.planNext),'Atlas heeft een voorstel voor je klaar'):'')+
     (state.recap&&pref('recap')!==state.recap.key?note('recap:week|'+state.recap.key,'play','Week '+weekNumber(state.recap.key)+' zit erop','Je verdiende '+num(state.recap.xp)+' XP. Bekijk je terugblik'):'');
 }
 function goalsPanel(){

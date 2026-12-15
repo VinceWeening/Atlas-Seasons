@@ -17,6 +17,8 @@ export function local(now=new Date()) {
 export const add=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
 export const monday=d=>add(d,-((new Date(d).getUTCDay()+6)%7));
 export const between=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/86400000);
+// De geplande tijd staat als 'om 17:15' in de reden van een keuze.
+export const planTime=reason=>/^om ([01]\d|2[0-3]):[0-5]\d$/.test(reason)?reason.slice(3):null;
 // Eén regel tekst van de gebruiker, zonder dubbele spaties.
 export function line(value,max,message){
   const s=typeof value==='string'?value.trim().replace(/\s+/g,' '):'';

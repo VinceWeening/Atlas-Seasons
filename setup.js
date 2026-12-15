@@ -48,6 +48,7 @@ try{
   const target=config[k];
   if(k==='google'){
     config.calendar.enabled=await toggle('Agenda activeren?',key==='calendar'||config.calendar.enabled);
+    if(config.calendar.enabled)config.calendar.write=await toggle('Planning in een eigen Google-agenda zetten?',config.calendar.write);
     config.gmail.enabled=await toggle('Gmail-dagtellingen activeren?',key==='gmail'||config.gmail.enabled);
   }else target.enabled=await toggle('Bron inschakelen?',true);
   const active=k==='google'?config.calendar.enabled||config.gmail.enabled:target.enabled;
