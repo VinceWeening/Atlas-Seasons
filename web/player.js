@@ -74,7 +74,7 @@ function statsPage(){
   const skills=Object.entries(y.bySkill).sort((a,b)=>b[1].xp-a[1].xp),top=Math.max(1,...skills.map(([,x])=>x.xp));
   return '<div class="numbers">'+[['XP dit seizoen',y.xp],['Actieve dagen',y.activeDays],['Challenges voltooid',y.completed],['Langste reeks',y.longestActiveRun.days]].map(([k,v])=>'<div>'+num(v)+'<sub>'+k+'</sub></div>').join('')+'</div><div class="stack">'+
     (days?heatmap(days,y.year):waiting)+'<div class="grid even">'+weekChart()+'<section class="panel"><h3>XP per skill</h3>'+(skills.map(([k,x])=>'<div class="split '+skillClass(k)+'"><span>'+esc(k)+'</span><b class="mono">'+num(x.xp)+'</b>'+meter(x.xp,top,k)+'</div>').join('')||'<p>Nog geen XP in dit seizoen.</p>')+'</section></div></div>'+
-    '<div class="columns gap">'+Object.entries(y.collected).map(([k,obj])=>'<section class="panel"><h3>'+esc(names[k]||k)+'</h3>'+Object.entries(obj).map(([field,x])=>line(metricLabel[field]||field.replace(/^sport_/,'').replace(/([a-z])([A-Z])/g,'$1 $2'),amount(field,x))).join('')+'</section>').join('')+'</div>';
+    '<div class="columns gap">'+Object.entries(y.collected).map(([k,obj])=>'<section class="panel"><h3>'+esc(names[k]||k)+'</h3>'+Object.entries(obj).map(([field,x])=>line(metricLabel[field]||field.replace(/^sport_/,'').replaceAll('_',' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase()),amount(field,x))).join('')+'</section>').join('')+'</div>';
 }
 
 function profilePage(){

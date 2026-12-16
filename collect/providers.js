@@ -4,6 +4,7 @@ export {homeHeaders};
 import {statfsSync} from 'node:fs';
 import {bearer,dir,ensure,get} from './settings.js';
 import {imports} from './import.js';
+import {garmin} from './garmin.js';
 
 const zone='Europe/Amsterdam';
 const dateFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,dateStyle:'short'});
@@ -189,5 +190,5 @@ function system(c,today){
   const s=statfsSync(dir);
   return {[today]:{freeGiB:Math.round(s.bavail*s.bsize/1073741824),totalGiB:Math.round(s.blocks*s.bsize/1073741824)}};
 }
-export const providers={system,calendar,gmail,strava,hevy,spotify,github,home,immich,jellyfin,weather,...imports};
-export const minutes={system:60,calendar:30,gmail:60,strava:60,hevy:60,spotify:15,github:60,home:15,immich:360,jellyfin:120,weather:180,apple:60,manual:10};
+export const providers={system,calendar,gmail,strava,hevy,garmin,spotify,github,home,immich,jellyfin,weather,...imports};
+export const minutes={system:60,calendar:30,gmail:60,strava:60,hevy:60,garmin:30,spotify:15,github:60,home:15,immich:360,jellyfin:120,weather:180,apple:60,manual:10};

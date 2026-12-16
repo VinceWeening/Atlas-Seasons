@@ -9,6 +9,7 @@ export const defaults={
   strava:{enabled:false,clientId:'',clientSecret:'',includePrivate:false},
   spotify:{enabled:false,clientId:''},
   hevy:{enabled:false,key:''},
+  garmin:{enabled:false,key:''},
   github:{enabled:false,user:'',token:''},
   home:{enabled:false,url:'',token:'',entities:{},history:[],excluded:[]},
   immich:{enabled:false,url:'',key:''},

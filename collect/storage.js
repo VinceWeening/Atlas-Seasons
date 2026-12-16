@@ -78,7 +78,7 @@ export function tables(db){
   function merge(m){
     const out={};
     for(const field of ['sleepMinutes','bodyBattery','busyMinutes','energy','steps']){
-      const value=m.manual?.[field]??m.phone?.[field]??m.calendar?.[field]??m.home?.[field]??m.apple?.[field];
+      const value=m.manual?.[field]??m.phone?.[field]??m.calendar?.[field]??m.garmin?.[field]??m.home?.[field]??m.apple?.[field];
       if(value!=null)out[field]=value;
     }
     return out;

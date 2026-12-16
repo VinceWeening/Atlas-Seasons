@@ -34,7 +34,7 @@ export function collector(storage,read=settings,sources=providers){
           storage.ingest(name,data,{attempt,success:new Date().toISOString(),
             next:new Date(Date.now()+minutes[name]*60000).toISOString(),failures:0});
         }catch(e){
-          const error=/^(HTTP \d{3}|home_token|home_url|home_entities|home_mapping|jellyfin_key|gmail_response|config|file|xml|consent|calendar|pagination|format|unavailable)$/.test(e.message)?e.message:
+          const error=/^(HTTP \d{3}|home_token|home_url|home_entities|home_mapping|jellyfin_key|garmin_key|garmin_network|gmail_response|config|file|xml|consent|calendar|pagination|format|unavailable)$/.test(e.message)?e.message:
             e instanceof SyntaxError?'JSON':'network_or_storage';
           const failures=(last.failures||0)+1;
           const wait=Math.min(360,Math.max(error==='HTTP 429'?60:5,5*2**Math.min(failures-1,7)));

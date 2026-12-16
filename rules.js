@@ -38,15 +38,15 @@ const some=(metrics,test)=>Object.entries(metrics??{}).reduce((n,[k,v])=>test.te
 const best=rows=>rows.filter(([,v])=>v!=null).sort((a,b)=>b[1]-a[1]).map(([via,value])=>({via,value}))[0]??null;
 // Bewijs uit je koppelingen. m = dagwaarden per bron, c = samengevatte dag.
 export const evidence={
-  strength:{label:'Krachttraining',unit:'training',sources:['hevy','strava'],min:1,max:5,
-    read:m=>best([['Hevy',m.hevy?.workouts],['Strava',m.strava&&some(m.strava,/^sport_(WeightTraining|Crossfit|Workout)$/)]])},
-  sport:{label:'Sportactiviteit',unit:'activiteit',sources:['hevy','strava'],min:1,max:5,
-    read:m=>best([['Hevy',m.hevy?.workouts],['Strava',m.strava?.activities]])},
-  distance:{label:'Afstand',unit:'km',sources:['strava'],min:5,max:300,
-    read:m=>best([['Strava',m.strava&&Math.round(m.strava.distanceM/100)/10]])},
-  steps:{label:'Stappen',unit:'stappen',sources:['home','apple'],min:10000,max:100000,
+  strength:{label:'Krachttraining',unit:'training',sources:['hevy','garmin','strava'],min:1,max:5,
+    read:m=>best([['Hevy',m.hevy?.workouts],['Garmin',m.garmin&&some(m.garmin,/^sport_strength_training$/)],['Strava',m.strava&&some(m.strava,/^sport_(WeightTraining|Crossfit|Workout)$/)]])},
+  sport:{label:'Sportactiviteit',unit:'activiteit',sources:['hevy','garmin','strava'],min:1,max:5,
+    read:m=>best([['Hevy',m.hevy?.workouts],['Garmin',m.garmin?.sports],['Strava',m.strava?.activities]])},
+  distance:{label:'Afstand',unit:'km',sources:['garmin','strava'],min:5,max:300,
+    read:m=>best([['Garmin',m.garmin&&Math.round(m.garmin.distanceM/100)/10],['Strava',m.strava&&Math.round(m.strava.distanceM/100)/10]])},
+  steps:{label:'Stappen',unit:'stappen',sources:['garmin','home','apple'],min:10000,max:100000,
     read:(m,c)=>best([['meting',c.steps]])},
-  sleep:{label:'Slaap',unit:'minuten',sources:['home','apple'],min:420,max:900,
+  sleep:{label:'Slaap',unit:'minuten',sources:['garmin','home','apple'],min:420,max:900,
     read:(m,c)=>best([['meting',c.sleepMinutes]])},
   code:{label:'GitHub-activiteit',unit:'keer',sources:['github'],min:1,max:100,
     read:m=>best([['GitHub',m.github&&some(m.github,/^(PushEvent|PullRequestEvent)$/)]])},

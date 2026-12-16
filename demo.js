@@ -68,7 +68,7 @@ export function preview(){
   // Eén achievement blijft ongezien, zodat je de onthulling kunt bekijken.
   db.seen(db.medals.overview().filter(a=>a.fresh).map(a=>a.id).slice(0,-1));
   const on=at=>({enabled:true,success:new Date(Date.now()-at*60000).toISOString(),rows:7});
-  const sources={calendar:on(4),home:on(1),hevy:on(22),github:on(22),strava:{enabled:false},spotify:{enabled:false}};
+  const sources={calendar:on(4),home:on(1),hevy:on(22),github:on(22),garmin:{enabled:false},strava:{enabled:false},spotify:{enabled:false}};
   const server=api(db,randomBytes(32).toString('hex'),{status:()=>({sources}),agenda:d=>agenda(monday(d))},'demo');
   server.once('close',()=>db.close());
   return server;
