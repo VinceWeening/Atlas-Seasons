@@ -1,5 +1,5 @@
 'use strict';
-// Verslepen en inkorten in het weekraster van Agenda en Weekplan.
+// Verslepen, inkorten en afspraken maken in het weekraster van Agenda en Weekplan. Maken kan ook in de dagplanning.
 // Met de muis pak je een blok direct vast. Op een telefoon houd je het even ingedrukt; laat je dan los, dan verschijnen er grepen om het korter of langer te maken.
 
 // Nieuwe begin- en eindtijd in minuten, op hele kwartieren. 'kind' is move, from (bovenrand) of to (onderrand).
@@ -10,6 +10,14 @@ function dragTime({kind,from,to},minute,grab,[low,high]){
   if(kind==='to')return {from,to:inside(snap(minute),from+15,high)};
   const at=inside(snap(minute-grab),low,Math.max(low,to>1440?high-30:high-(to-from)));
   return {from:at,to:at+to-from};
+}
+// Een nieuwe afspraak begint waar je drukt en duurt een uur. Sleep je door, dan loopt hij van je eerste tot je laatste punt.
+// Vlak boven een lijn drukken telt als die lijn zelf.
+function newTime(press,at,step,[low,high]){
+  const inside=m=>Math.max(low,Math.min(high,m)),from=Math.min(inside(Math.floor((press+step/3)/step)*step),high-step);
+  if(at==null)return {from,to:Math.min(from+60,high)};
+  const other=inside(Math.round(at/step)*step);
+  return other<from?{from:other,to:from+step}:{from,to:Math.max(other,from+step)};
 }
 
 let drag=null,dragBusy=false,dragAct='',dragClick=-1e4;
@@ -67,7 +75,7 @@ function moveTask(p,r,{date:d,from}){
 function dragStop(){
   if(!drag)return;
   clearTimeout(drag.timer);drag.ghost?.remove();drag.pill?.remove();
-  drag.block.classList.remove('lift','away');document.documentElement.removeAttribute('data-drag');
+  drag.block?.classList.remove('lift','away');document.documentElement.removeAttribute('data-drag');
   drag=null;
 }
 function dragUnpick(){
@@ -117,15 +125,80 @@ function dragMove(x,y){
   drag.next=next;
   const base=grid.getBoundingClientRect(),at=m=>(m-range[0])*size/60,top=col.box.top-base.top+at(next.from),height=Math.max(16,at(Math.min(next.to,range[1]))-at(next.from)-2);
   ghost.style.cssText='top:0;left:0;width:'+(col.box.width-2)+'px;height:'+height+'px;transform:translate('+(col.box.left-base.left)+'px,'+top+'px)';
-  pill.textContent=date(next.date,{weekday:'short',day:'numeric'})+' · '+hm(next.from)+'–'+hm(next.to)+(kind==='move'?'':' · '+duration(next.to-next.from));
-  // Het label staat boven je vinger en blijft binnen het raster.
-  const half=pill.offsetWidth/2,middle=Math.max(half,Math.min(base.width-half,col.box.left-base.left+col.box.width/2));
-  pill.style.transform='translate('+(middle-half)+'px,'+(kind==='to'||top<=34?top+height+8:top-32)+'px)';
+  dragLabel(pill,base,col.box,next,kind!=='move',kind==='to'||top<=34?top+height+8:top-32);
 }
+// Het label staat boven je vinger en blijft binnen het raster.
+function dragLabel(pill,base,box,t,long,top){
+  pill.textContent=date(t.date,{weekday:'short',day:'numeric'})+' · '+hm(t.from)+'–'+hm(t.to)+(long?' · '+duration(t.to-t.from):'');
+  const half=pill.offsetWidth/2,middle=Math.max(half,Math.min(base.width-half,box.left-base.left+box.width/2));
+  pill.style.transform='translate('+(middle-half)+'px,'+top+'px)';
+}
+
+// Een lege plek vasthouden of eroverheen slepen maakt een nieuwe afspraak.
+// Na de knop Afspraak is één tik genoeg, ook op een plek waar al iets staat.
+const placing=()=>document.documentElement.hasAttribute('data-place');
+let hover=null;
+function freshPlace(target){
+  const cells=target.closest?.('.weekGrid .cells,.tl');
+  if(!cells||target.closest('button'))return null;
+  const root=cells.closest('.weekGrid')??cells,{from,to,size}=root.dataset;
+  return {root,cells,date:cells.closest('.col')?.dataset.date??state.daily.day,size:Number(size),range:[from*60,to*60]};
+}
+function freshMake(root){
+  const ghost=document.createElement('div'),pill=document.createElement('div');
+  ghost.className='fresh';ghost.innerHTML='<b>Nieuwe afspraak</b>';pill.className='dragPill';
+  root.append(ghost,pill);return {root,ghost,pill};
+}
+function freshDraw({ghost,pill},place,press,y){
+  const {root,cells,size,range}=place,box=cells.getBoundingClientRect(),base=root.getBoundingClientRect(),minute=v=>(v-box.top)/size*60+range[0];
+  const t={date:place.date,...newTime(minute(press),y==null?null:minute(y),place.step,range)},at=m=>box.top-base.top+(m-range[0])*size/60,top=at(t.from),height=Math.max(14,at(t.to)-top-2);
+  ghost.style.cssText='top:'+top+'px;height:'+height+'px;left:'+(box.left-base.left)+'px;width:'+(box.width-2)+'px';
+  dragLabel(pill,base,box,t,true,top<=34?top+height+8:top-32);
+  return t;
+}
+function hoverStop(){hover?.ghost.remove();hover?.pill.remove();hover=null;}
+function placeStop(){document.documentElement.removeAttribute('data-place');hoverStop();}
+function freshDown(e){
+  const fresh=freshPlace(e.target);if(!fresh)return;
+  const touch=e.pointerType!=='mouse',tap=placing();
+  // Een vinger wijst minder precies dan een muis.
+  fresh.step=touch||fresh.size<40?30:15;
+  drag={id:e.pointerId,touch,fresh,x:e.clientX,y:e.clientY,ready:tap};
+  if(tap)freshStart();else drag.timer=setTimeout(()=>{if(drag?.fresh===fresh&&!drag.on&&freshStart())navigator.vibrate?.(12);},touch?320:450);
+}
+function freshStart(){
+  if(drag.fresh.date<state.now){toast('Deze dag is al geweest. Kies vandaag of later.');dragClick=performance.now();dragStop();return false;}
+  clearTimeout(drag.timer);hoverStop();dragUnpick();
+  Object.assign(drag,{on:true,...freshMake(drag.fresh.root)});
+  drag.next=freshDraw(drag,drag.fresh,drag.y,null);
+  document.documentElement.dataset.drag='size';
+  return true;
+}
+// Met de muis zie je na de knop Afspraak alvast waar hij komt.
+function freshHover(e){
+  if(e.pointerType!=='mouse'||!placing())return;
+  const place=freshPlace(e.target);
+  if(!place||place.date<state.now)return hoverStop();
+  if(hover?.root!==place.root||!hover.ghost.isConnected){hoverStop();hover=freshMake(place.root);hover.ghost.classList.add('hint');}
+  place.step=place.size<40?30:15;freshDraw(hover,place,e.clientY,null);
+}
+// Het blok blijft staan tot je het formulier sluit.
+function freshDone(){
+  const t=drag.next;drag.ghost=null;dragStop();placeStop();dragClick=performance.now();newForm(t);
+}
+document.addEventListener('close',()=>{for(const el of document.querySelectorAll('.fresh'))el.remove();},true);
+Object.assign(handlers,{
+  'event-place'(d){
+    if(placing())return placeStop();
+    if(!document.querySelector('.planner .weekGrid'))return newForm(d?{date:d}:{});
+    dragUnpick();document.documentElement.dataset.place='';
+  },
+  'event-form'(d){placeStop();newForm(d?{date:d}:{});}
+});
 document.addEventListener('pointerdown',e=>{
   if(drag||e.button||!e.isPrimary)return;
   const grip=e.target.closest?.('.weekGrid .grip'),block=grip?grip.parentNode.querySelector('.picked'):e.target.closest?.('.weekGrid button.block');
-  if(!block){dragUnpick();return;}
+  if(!block){if(document.querySelector('.weekGrid .picked'))dragUnpick();else freshDown(e);return;}
   const box=block.getBoundingClientRect(),touch=e.pointerType!=='mouse',edge=Math.min(7,box.height/4),picked=block.classList.contains('picked');
   const kind=grip?.dataset.kind??(touch||!block.classList.contains('size')?'move':box.bottom-e.clientY<edge?'to':e.clientY-box.top<edge?'from':'move');
   if(!picked)dragUnpick();
@@ -139,17 +212,25 @@ document.addEventListener('pointerdown',e=>{
   },touch?320:450);
 });
 document.addEventListener('pointermove',e=>{
-  if(!drag||e.pointerId!==drag.id)return;
+  if(!drag)return freshHover(e);
+  if(e.pointerId!==drag.id)return;
   if(!drag.on){
     const far=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);
     // Schuift je vinger weg vóór het blok loskomt, dan was je aan het scrollen.
     if(drag.touch&&!drag.ready){if(far>10)dragStop();return;}
-    if(far<5||!dragStart())return;
+    if(far<5||!(drag.fresh?freshStart():dragStart()))return;
+  }
+  if(drag.fresh){
+    if(!drag.fresh.root.isConnected)return dragStop();
+    // Een beetje trillen telt nog niet als slepen.
+    if(drag.moved||=Math.abs(e.clientY-drag.y)>(drag.touch?12:6))drag.next=freshDraw(drag,drag.fresh,drag.y,e.clientY);
+    return;
   }
   dragMove(e.clientX,e.clientY);
 });
 document.addEventListener('pointerup',e=>{
   if(!drag||e.pointerId!==drag.id)return;
+  if(drag.fresh)return drag.on&&drag.fresh.root.isConnected?freshDone():dragStop();
   const {on,held,block,info,next}=drag;dragStop();
   if(!on&&!held)return;
   dragClick=performance.now();
@@ -159,10 +240,61 @@ document.addEventListener('pointerup',e=>{
 document.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)dragStop();});
 // Zolang je een blok vasthebt, beweegt de pagina niet mee.
 document.addEventListener('touchmove',e=>{if(drag&&(drag.on||drag.ready)&&e.cancelable)e.preventDefault();},{passive:false});
-document.addEventListener('contextmenu',e=>{if(drag?.touch||e.target.closest?.('.weekGrid')&&performance.now()-dragClick<800)e.preventDefault();});
-// Na het loslaten volgt nog een klik. Die mag de afspraak niet openen.
-document.addEventListener('click',e=>{if(e.detail&&performance.now()-dragClick<350&&e.target.closest?.('.weekGrid')){e.preventDefault();e.stopImmediatePropagation();}},true);
+document.addEventListener('contextmenu',e=>{if(drag?.touch||e.target.closest?.('.weekGrid,.tl,#modal')&&performance.now()-dragClick<800)e.preventDefault();});
+document.addEventListener('touchend',e=>{if(e.cancelable&&performance.now()-dragClick<60)e.preventDefault();},{passive:false});
+// Na het loslaten volgt nog een klik. Die mag de afspraak niet openen en het nieuwe formulier niet sluiten.
+document.addEventListener('click',e=>{if(e.detail&&performance.now()-dragClick<350&&e.target.closest?.('.weekGrid,.tl,#modal')){e.preventDefault();e.stopImmediatePropagation();}},true);
 document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape'||!drag&&!document.querySelector('.weekGrid .picked'))return;
-  dragClick=performance.now();dragStop();dragUnpick();
+  if(e.key!=='Escape'||!drag&&!placing()&&!document.querySelector('.weekGrid .picked'))return;
+  dragClick=performance.now();dragStop();dragUnpick();placeStop();
 });
+
+// Vegen met je vinger gaat een week terug of verder. Het raster schuift mee en springt terug als je te vroeg loslaat.
+let swipe=null,swipeBusy=false;
+// De week waar je heen veegt, of niets als die er niet is: Weekplan kent alleen deze en de volgende week.
+function swipeWeek(step){
+  if(page==='planner')return dayadd(state.daily.week.week,7*step);
+  const now=mondayOf(state.now),to=dayadd(planWeek(),7*step);
+  return [now,dayadd(now,7)].includes(to)?to:'';
+}
+function swipeStop(){
+  if(swipe?.on)Object.assign(swipe.box.style,{transition:'transform .22s,opacity .22s',transform:'',opacity:''});
+  swipe=null;
+}
+async function swipeTo(step,to,box){
+  const root=document.documentElement;
+  swipeBusy=true;root.dataset.turn=step>0?'next':'prev';
+  box.classList.add('leaving');
+  Object.assign(box.style,{transition:'transform .16s ease-in,opacity .16s ease-in',transform:'translateX('+-40*step+'%)',opacity:.15});
+  try{await (page==='planner'?action('week-shift:'+7*step):handlers['week-pick'](to));}
+  catch(e){box.classList.remove('leaving');Object.assign(box.style,{transform:'',opacity:''});error(e);}
+  finally{swipeBusy=false;setTimeout(()=>{if(!swipeBusy)root.removeAttribute('data-turn');},400);}
+}
+document.addEventListener('pointerdown',e=>{
+  swipeStop();
+  if(e.pointerType==='mouse'||!e.isPrimary||swipeBusy||placing()||drag?.ready)return;
+  const box=e.target.closest?.('#planDays,#planRows,#weekBox');
+  if(box)swipe={id:e.pointerId,box,x:e.clientX,y:e.clientY,time:e.timeStamp};
+});
+document.addEventListener('pointermove',e=>{
+  if(!swipe||e.pointerId!==swipe.id)return;
+  if(drag?.on||drag?.ready)return swipeStop();
+  const dx=e.clientX-swipe.x,dy=Math.abs(e.clientY-swipe.y);
+  if(!swipe.on){
+    if(dy>12&&dy>Math.abs(dx))return swipeStop();
+    if(Math.abs(dx)<14||Math.abs(dx)<dy*1.4)return;
+    swipe.on=true;dragStop();
+  }
+  const step=dx<0?1:-1;
+  if(step!==swipe.step){swipe.step=step;swipe.to=swipeWeek(step);if(swipe.to)getSchedule(swipe.to).catch(()=>{});}
+  swipe.dx=dx;
+  Object.assign(swipe.box.style,{transition:'none',transform:'translateX('+(swipe.to?dx:dx/5)+'px)',opacity:swipe.to?Math.max(.35,1-Math.abs(dx)/500):''});
+});
+document.addEventListener('pointerup',e=>{
+  if(!swipe||e.pointerId!==swipe.id)return;
+  const {on,dx,step,to,box,time}=swipe,far=Math.abs(dx??0);
+  if(!on){swipe=null;return;}
+  dragClick=performance.now();
+  if(to&&(far>80||far>30&&far/(e.timeStamp-time)>.4)){swipe=null;swipeTo(step,to,box);}else swipeStop();
+});
+document.addEventListener('pointercancel',e=>{if(e.pointerId===swipe?.id)swipeStop();});

@@ -158,7 +158,7 @@ function dayPanel(){
     const text='<b>'+esc(r.title)+'</b><time>'+(height<40?hm(r.from):time(r)+(r.offer?' · voorstel':''))+'</time>';
     return tripMarks(r,y)+btn(r.mine?'task:'+r.id:r.act,text,cls,'',css);
   };
-  const grid='<div class="tl" style="height:'+(y(stop*60)+8)+'px">'+Array.from({length:stop-start+1},(_,i)=>'<div class="hour" style="top:'+i*size+'px"><span>'+hm((start+i)*60)+'</span></div>').join('')+
+  const grid='<div class="tl" data-from="'+start+'" data-to="'+stop+'" data-size="'+size+'" style="height:'+(y(stop*60)+8)+'px">'+Array.from({length:stop-start+1},(_,i)=>'<div class="hour" style="top:'+i*size+'px"><span>'+hm((start+i)*60)+'</span></div>').join('')+
     rows.map(block).join('')+(now!=null?'<div class="nowLine" style="top:'+y(now)+'px"></div>':'')+'</div>';
   const at=m=>100*Math.max(0,Math.min(1,(m-start*60)/((stop-start)*60)));
   const later=rows.filter(r=>!past(r)||d<state.now),gone=rows.length-later.length;
@@ -231,6 +231,6 @@ Object.assign(handlers,{
   },
   new(){
     const item=(act,k,title,text)=>btn(act,'<i class="tile">'+icon(k)+'</i><span>'+title+'<sub>'+text+'</sub></span>'+icon('right'));
-    show('Nieuw','<div class="menuList">'+item('event-new:'+(state.daily.day>=state.now?state.daily.day:''),'calendar','Er komt iets tussen','Een vergadering of iets anders wat niet in je agenda staat')+item('checkin','heart','Check-in','Energie, slaap of stappen invullen')+item('quest-edit:new','target','Eigen challenge','Elke dag of een paar keer per week')+item('goal-edit:new','flag','Jaardoel','Een doel voor dit of het volgende seizoen')+item('date','calendar','Andere dag','Terugkijken of vooruitplannen')+'</div>');
+    show('Nieuw','<div class="menuList">'+item('event-form:'+(state.daily.day>=state.now?state.daily.day:''),'calendar','Afspraak','Zet iets in je agenda')+item('event-new:'+(state.daily.day>=state.now?state.daily.day:''),'moon','Er komt iets tussen','Ziek, te moe of iets wat je planning doorkruist')+item('checkin','heart','Check-in','Energie, slaap of stappen invullen')+item('quest-edit:new','target','Eigen challenge','Elke dag of een paar keer per week')+item('goal-edit:new','flag','Jaardoel','Een doel voor dit of het volgende seizoen')+item('date','calendar','Andere dag','Terugkijken of vooruitplannen')+'</div>');
   }
 });

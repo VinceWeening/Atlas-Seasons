@@ -1,4 +1,4 @@
-# Atlas Seasons · 0.14.0
+# Atlas Seasons · 0.15.0
 
 Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
@@ -39,6 +39,10 @@ Inplannen, verplaatsen en weghalen volgt na enkele seconden. Een challenge zonde
 ### Afspraken aanpassen en zelf toevoegen
 
 Tik op een afspraak op Vandaag, Agenda of Weekplan. In een Google-agenda die van jou is wijzig je titel, dag en tijd, of verwijder je de afspraak. Dat werkt nadat je Google opnieuw verbindt met **Mijn eigen afspraken aanpassen** aan. Een terugkerende afspraak wijzig je alleen voor die ene keer. Abonnementen, agenda's van anderen en afspraken met genodigden blijven op slot.
+
+Een nieuwe afspraak maak je op de plek zelf: houd een leeg stuk in Agenda, Weekplan of de dagplanning op Vandaag even ingedrukt. Waar je drukt is de begintijd, en sleep je door, dan bepaal je meteen hoe lang hij duurt. Met de muis kun je ook direct slepen. Of kies in Agenda **Afspraak** en tik daarna de begintijd aan, ook op een plek waar al iets staat. Daarna vul je alleen nog in wat je gaat doen.
+
+Met je vinger veeg je in Agenda naar links of rechts voor de volgende of vorige week. In Weekplan wissel je zo tussen deze en volgende week.
 
 In Agenda en Weekplan kun je afspraken ook verslepen, op hele kwartieren. Pak een blok met de muis vast om het te verplaatsen, of sleep de boven- of onderrand om het korter of langer te maken. Op een telefoon houd je het blok even ingedrukt en sleep je het. Laat je meteen weer los, dan verschijnen er twee bolletjes waarmee je de tijd aanpast. Esc breekt af en **Ongedaan maken** zet de vorige tijd terug. In Weekplan versleep je zo ook challenges en voorstellen; hun duur wijzig je bij de challenge zelf.
 

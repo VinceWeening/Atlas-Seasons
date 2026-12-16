@@ -107,6 +107,25 @@ test('Google: alleen losse afspraken in je eigen agenda zijn aan te passen',asyn
   fail=403;await assert.rejects(change({title:'X'}),e=>e.status!==401&&/opnieuw/.test(e.message));
 });
 
+test('nieuwe afspraak: begint waar je drukt en loopt tot waar je loslaat',()=>{
+  const newTime=vm.runInNewContext(readFileSync(new URL('./web/drag.js',import.meta.url),'utf8').split('let drag=null')[0]+';newTime');
+  const day=[420,1380],is=(x,from,to)=>assert.deepEqual({...x},{from,to});
+  // Een tik geeft een uur, vanaf het halve uur of kwartier waar je drukt.
+  is(newTime(859,null,30,day),840,900);
+  is(newTime(859,null,15,day),855,915);
+  // Net boven de lijn van 8.00 is gewoon 8.00, halverwege niet.
+  is(newTime(472,null,30,day),480,540);
+  is(newTime(465,null,30,day),450,510);
+  // Doorslepen omlaag verlengt, omhoog begint eerder. Minstens één stap.
+  is(newTime(850,961,30,day),840,960);
+  is(newTime(850,845,30,day),840,870);
+  is(newTime(850,722,30,day),720,870);
+  // Aan de randen blijft hij binnen het raster.
+  is(newTime(1379,null,30,day),1350,1380);
+  is(newTime(1390,5000,30,day),1350,1380);
+  is(newTime(400,100,30,day),420,450);
+});
+
 test('slepen: op hele kwartieren, binnen het raster en met dezelfde duur',()=>{
   const dragTime=vm.runInNewContext(readFileSync(new URL('./web/drag.js',import.meta.url),'utf8').split('let drag=null')[0]+';dragTime');
   const day=[420,1380],is=(x,from,to)=>assert.deepEqual({...x},{from,to});

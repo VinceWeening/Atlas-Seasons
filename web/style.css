@@ -421,6 +421,18 @@ main:has(>.fill)>*{flex:none;width:100%;max-width:none}main:has(>.fill)>.fill{fl
 .weekGrid .ghost,.weekGrid .ghost.mine{z-index:6;pointer-events:none;opacity:1;background:color-mix(in srgb,var(--tone) 38%,var(--surface));box-shadow:0 14px 34px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4),inset 3px 0 0 var(--tone),inset 0 0 0 1px color-mix(in srgb,var(--tone) 70%,transparent)}.weekGrid .ghost time{display:none}
 .full .weekGrid .ghost{transition:transform .13s var(--spring),height .13s var(--spring),width .13s}
 .dragPill{position:absolute;top:0;left:0;z-index:7;padding:5px 10px;border-radius:999px;background:var(--text);color:var(--bg);font:600 12px/1.2 var(--mono);letter-spacing:-.02em;white-space:nowrap;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.45)}.full .dragPill{transition:transform .13s var(--spring)}
+/* Nieuwe afspraak: het blok onder je vinger, en de balk na de knop Afspraak */
+.tl{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fresh{position:absolute;z-index:6;overflow:hidden;pointer-events:none;padding:4px 8px 4px 10px;border-radius:8px;font-size:12px;line-height:1.3;background:color-mix(in srgb,var(--accent) 30%,var(--surface));box-shadow:0 14px 34px rgba(0,0,0,.5),inset 3px 0 0 var(--accent),inset 0 0 0 1px color-mix(in srgb,var(--accent) 70%,transparent)}.fresh b{font-weight:600}
+.fresh.hint{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent)}.fresh.hint b{display:none}
+.full .fresh{animation:freshIn .2s var(--spring);transition:top .1s var(--spring),height .1s var(--spring)}@keyframes freshIn{from{opacity:0;transform:scale(.94)}}
+.planBar{position:relative}.placeBar{display:none;position:absolute;inset:-4px 0;z-index:8;align-items:center;gap:8px;padding-left:12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 14%,var(--surface))}.placeBar p{flex:1;min-width:0;margin:0;font-size:13px;color:var(--text-2)}.placeBar b{font-weight:600;color:var(--text)}
+html[data-place] .placeBar{display:flex}html[data-place] .planner .cells{cursor:copy;touch-action:none}html[data-place] .planner .cells>*{pointer-events:none;opacity:.45}html[data-place] .planner .past .cells{cursor:not-allowed;opacity:.4}
+html[data-place] [data-act^=event-place].new{border-color:var(--accent);color:var(--accent)}
+/* Vegen naar een andere week. Omhoog en omlaag blijft gewoon scrollen. */
+:where(#planDays,#planRows,#weekBox),:where(#planDays,#planRows,#weekBox) :is(button,div,span,b,i,time,sub,p,h3){touch-action:pan-y}
+.planner,.weekCal{overflow-x:clip}.full[data-turn] .enter .block,.full[data-turn] .enter .top button{animation:none}
+.full[data-turn=next] :is(#planDays,#planRows,#weekBox):not(.leaving){animation:turnNext .26s var(--ease) both}.full[data-turn=prev] :is(#planDays,#planRows,#weekBox):not(.leaving){animation:turnPrev .26s var(--ease) both}@keyframes turnNext{from{opacity:.15;transform:translateX(60px)}}@keyframes turnPrev{from{opacity:.15;transform:translateX(-60px)}}
 .weekGrid .picked{z-index:5;touch-action:none;box-shadow:0 0 0 2px var(--tone),0 10px 26px rgba(0,0,0,.5)!important}
 .weekGrid .grip{position:absolute;z-index:6;width:44px;height:34px;transform:translate(-50%,-50%);touch-action:none;cursor:ns-resize}.weekGrid .grip:before{content:"";position:absolute;inset:0;margin:auto;width:14px;height:14px;border-radius:50%;background:var(--tone);border:3px solid var(--bg)}
 html[data-drag] *{cursor:grabbing!important}html[data-drag=size] *{cursor:ns-resize!important}

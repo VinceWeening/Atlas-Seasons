@@ -35,16 +35,28 @@ function eventDetail(arg){
 
 // Redenen waarom iets niet uitkomt. Bij de eerste vier is die tijd bezet, bij de laatste twee houdt Atlas de rest van de dag vrij.
 const reasons=[['Vergadering','event'],['Werk','event'],['Afspraak','event'],['Iets anders','event'],['Te moe','rest'],['Ziek','rest']];
-// Zonder challenge is dit gewoon een afspraak toevoegen. 'x' zegt welke challenge er moet wijken en wanneer die stond.
+// Op een andere dag begint een nieuwe afspraak standaard om 18.00, vandaag op het volgende halve uur.
+const nextStart=d=>d&&d!==state.now?1080:Math.min(1380,Math.ceil((minuteOf(Date.now())+1)/30)*30);
+function whenFields(d,from,to){
+  const homes=(knownSchedule(shownWeek())?.sources??[]).filter(s=>s.edit&&s.kind==='google'),last=pref('eventhome');
+  return '<label>Dag<input type="date" name="date" required min="'+state.now+'" value="'+d+'"></label><div class="two keep"><label>Van<input type="time" name="from" required value="'+asTime(from)+'" data-was="'+asTime(from)+'"></label><label data-busy>Tot<input type="time" name="to" required value="'+asTime(to%1440)+'"></label></div>'+
+    (homes.length?'<label data-busy>Zet in<select name="home"><option value="atlas">Alleen in Atlas</option>'+homes.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===last?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>':'');
+}
+// Een gewone afspraak. Dag en tijd staan al goed als je ze in de agenda aanwees.
+function newForm({date:d,from,to}={}){
+  eventBefore=null;d??=state.daily.day<state.now?state.now:state.daily.day;from??=nextStart(d);to??=from+60;
+  const long=[...new Set([30,60,90,120,to-from])].sort((a,b)=>a-b);
+  show('Nieuwe afspraak','<form id="busy"><label>Wat ga je doen?<input name="title" maxlength="80" autocomplete="off" autofocus placeholder="Bijvoorbeeld tandarts"></label>'+
+    picks('long',long.map(n=>[n,duration(n)]),to-from).replaceAll(' required','')+whenFields(d,from,to)+'<div class="actions"><button class="primary">Toevoegen</button></div></form>');
+}
+// Zonder challenge is dit gewoon iets wat ertussen komt. 'x' zegt welke challenge er moet wijken en wanneer die stond.
 function reasonForm(x={}){
   const r=x.routine&&(pageData.week?.routines.find(i=>i.id===x.routine)??routine(x.routine));
-  const now=Math.ceil((minuteOf(Date.now())+1)/30)*30,from=x.at??(x.date&&x.date!==state.now?1080:Math.min(1380,now)),to=Math.min(1439,from+Math.max(60,r?.minutes??60));
-  const homes=(knownSchedule(shownWeek())?.sources??[]).filter(s=>s.edit&&s.kind==='google'),last=pref('eventhome');
+  const from=x.at??nextStart(x.date),to=Math.min(1439,from+Math.max(60,r?.minutes??60));
   show(r?'Waarom komt het niet uit?':'Wat komt ertussen?',(r?'<p>'+esc(r.label)+' stond '+(x.at==null?'':'om '+hm(x.at)+' ')+'op '+date(x.date,{weekday:'long',day:'numeric',month:'long'})+'. Atlas zoekt een ander moment.</p>':'')+
     '<form id="busy" data-routine="'+esc(x.routine)+'" data-day="'+(x.date??'')+'" data-booked="'+(x.booked?1:'')+'" data-key="'+esc(x.key)+'">'+picks('why',reasons.map(([name])=>[name,name]),'Vergadering')+
     '<label>Omschrijving (optioneel)<input name="title" maxlength="80" autocomplete="off" placeholder="Bijvoorbeeld overleg met je projectgroep"></label>'+
-    '<label>Dag<input type="date" name="date" required min="'+state.now+'" value="'+(x.date??state.daily.day)+'"></label><div class="two keep"><label>Van<input type="time" name="from" required value="'+asTime(from)+'" data-was="'+asTime(from)+'"></label><label data-busy>Tot<input type="time" name="to" required value="'+asTime(to)+'"></label></div>'+
-    (homes.length?'<label data-busy>Zet in<select name="home"><option value="atlas">Alleen in Atlas</option>'+homes.map(s=>'<option value="'+esc(s.id)+'" '+(s.id===last?'selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>':'')+
+    whenFields(x.date??state.daily.day,from,to)+
     '<p data-rest hidden>Atlas plant de rest van die dag niets meer. Je verliest geen XP.</p><div class="actions"><button class="primary">'+(r?'Zoek een ander moment':'Toevoegen')+'</button></div></form>');
 }
 const isRest=name=>reasons.find(x=>x[0]===name)?.[1]==='rest';
@@ -138,12 +150,17 @@ submits.event=async(b,f)=>{
   await saveEvent({...base,...part(next)},'Opgeslagen'+(s.kind==='google'&&!demo?', ook in Google Agenda':''));
 };
 submits.busy=async(b,f)=>{
-  const {routine:id,day:old,booked,key}=f.dataset,rest=isRest(b.why),title=b.title.trim()?(b.why==='Iets anders'?'':b.why+': ')+b.title.trim():b.why==='Iets anders'?'Bezet':b.why;
+  const {routine:id,day:old,booked,key}=f.dataset,rest=isRest(b.why),name=b.title.trim(),title=!b.why?name||'Afspraak':name?(b.why==='Iets anders'?'':b.why+': ')+name:b.why==='Iets anders'?'Bezet':b.why;
   const home=rest?'atlas':b.home??'atlas';
   if(b.home&&!rest)set('eventhome',b.home);
-  await api('/ui/event',{action:'add',source:home,date:b.date,from:b.from,title,...(home==='atlas'?{kind:rest?'rest':'event'}:{}),...(rest?{}:{to:b.to})});
+  const made=await api('/ui/event',{action:'add',source:home,date:b.date,from:b.from,title,...(home==='atlas'?{kind:rest?'rest':'event'}:{}),...(rest?{}:{to:b.to})});
   eventBefore=null;
-  if(!id){await agendaChanged();toast(rest?'Atlas houdt de rest van die dag vrij':'Staat in je agenda');await checkClash(b.date);return;}
+  if(!id){
+    await agendaChanged();
+    if(made?.id)eventBefore={action:'remove',source:home,id:made.id};
+    toast(rest?'Atlas houdt de rest van die dag vrij':title+' staat in je agenda'+(home!=='atlas'&&!demo?' · ook in Google':''),eventBefore?'event-undo':undefined,'Ongedaan maken');
+    await checkClash(b.date);return;
+  }
   if(key&&draft.moved)delete draft.moved[key];
   weekAsked.clear();
   const {data,schedule}=await weekFacts(old),r=data.routines.find(x=>x.id===id),spot=newSpot(data,schedule,r,old);
@@ -159,6 +176,11 @@ document.addEventListener('change',e=>{
   if(e.target.name==='from'&&f.elements.to&&e.target.value&&e.target.dataset.was&&f.elements.to.value){
     f.elements.to.value=asTime((toMin(f.elements.to.value)+toMin(e.target.value)-toMin(e.target.dataset.was)+2880)%1440);
     e.target.dataset.was=e.target.value;
+  }
+  // De knoppen voor de duur en de eindtijd volgen elkaar.
+  if(f.elements.long&&f.elements.from.value){
+    if(e.target.name==='long')f.elements.to.value=asTime((toMin(f.elements.from.value)+Number(e.target.value))%1440);
+    else if(f.elements.to.value){const n=(toMin(f.elements.to.value)-toMin(f.elements.from.value)+1440)%1440;for(const r of f.elements.long)r.checked=Number(r.value)===n;}
   }
   if(e.target.name==='why'){
     const rest=isRest(e.target.value);

@@ -105,7 +105,7 @@ function plannerPage(){
   plannerData=null;plannerSelected='';
   const view=plannerView();
   return '<section class="panel planner'+(view==='list'?' list':'')+(view==='week'||!phone()?' fill':'')+'"><div class="planBar"><div class="chipRow" id="planChips"></div><div class="actions">'+
-    choose('planner-view',[['week',icon('week')+'<span>Week</span>'],['list',icon('list')+'<span>Lijst</span>']],view)+(demo?'':small('page:agendas','gear','Agenda’s beheren'))+'</div></div><div id="planDays"></div><div id="planRows"></div></section>';
+    choose('planner-view',[['week',icon('week')+'<span>Week</span>'],['list',icon('list')+'<span>Lijst</span>']],view)+(demo?'':small('page:agendas','gear','Agenda’s beheren'))+'</div><div class="placeBar"><p><b>Kies de begintijd</b><span> en sleep door als het langer duurt.</span></p>'+btn('event-form:','Zelf invullen','soft')+btn('event-place:','Annuleren','ghost')+'</div></div><div id="planDays"></div><div id="planRows"></div></section>';
 }
 async function plannerLoad(){
   const target=$('#planDays'),monday=state.daily.week.week,known=knownSchedule(monday);
@@ -171,12 +171,12 @@ const dayList=d=>plannerRows(d).map(e=>{
   return btn(eventAct(s.id,e),'<time>'+when+'</time><span><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Telt niet mee')+(e.free?' · Vrij':'')+(s.trip&&!e.allDay?' · '+duration(s.trip)+' reizen':'')+'</sub></span>'+icon(eventLock(s,e)?'right':'edit'),'planEvent '+toneOf(e.index));
 }).join('')||'<p>Geen afspraken gevonden voor deze dag.</p>';
 Object.assign(handlers,{
-  'planner-view'(v){set('plannerview',v);render(false);},
+  'planner-view'(v){placeStop();set('plannerview',v);render(false);},
   'planner-source'(id){plannerSource=plannerSource===id?'':id;plannerDraw();},
   'planner-day'(d){
     if(!plannerData)return;
     if(plannerView()==='list'){plannerSelected=plannerSelected===d?'':d;plannerDraw();return;}
-    show(cap(date(d,{weekday:'long',day:'numeric',month:'long'})),dayList(d)+'<div class="actions">'+(d>=state.now?btn('event-new:'+d,icon('plus')+'Afspraak','soft'):'')+btn('planner-open:'+d,'Naar deze dag','ghost')+'</div>');
+    show(cap(date(d,{weekday:'long',day:'numeric',month:'long'})),dayList(d)+'<div class="actions">'+(d>=state.now?btn('event-form:'+d,icon('plus')+'Afspraak','soft'):'')+btn('planner-open:'+d,'Naar deze dag','ghost')+'</div>');
   },
   'planner-open'(d){page='home';return goDay(d);},
   'planner-notes'(){show('Meldingen',plannerData.warnings.map(x=>'<p class="planWarning">'+esc(x)+'</p>').join('')+'<div class="actions">'+btn('source:calendar','Google koppelen','soft')+'</div>');}

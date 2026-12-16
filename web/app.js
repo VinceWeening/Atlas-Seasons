@@ -120,7 +120,7 @@ function heading(){
     page==='quest'?questSub():page==='medals'?state.game.won+' van '+state.game.total+' verzameld':page==='skills'?'Levels tellen over alle seizoenen':page==='chart'?esc(s.name):page==='planner'?weekSpan(s0):page==='week'?weekSpan(planWeek()):page==='recap'?'Terugkijken op je weken, maanden en seizoenen':'';
   const left=page==='home'?'<div class="dayNav actions">'+small('shift:-1','left','Vorige dag')+(today?'':btn('pick:'+state.now,'Vandaag','ghost'))+small('shift:1','right','Volgende dag')+'</div>':page==='planner'?plannerNav():'';
   const right=page==='home'?btn('new',icon('plus')+'<span>Nieuw</span>','soft new','Nieuw'):
-    page==='planner'?btn('event-new:'+(d>=state.now?d:''),icon('plus')+'<span>Afspraak</span>','soft new','Afspraak toevoegen'):
+    page==='planner'?btn('event-place:'+(d>=state.now?d:''),icon('plus')+'<span>Afspraak</span>','soft new','Afspraak maken'):
     page==='week'?btn('event-new:'+(planWeek()>state.now?planWeek():state.now),icon('plus')+'<span>Er komt iets tussen</span>','soft new','Er komt iets tussen'):
     page==='quest'?btn('quest-edit:new',icon('plus')+'<span>Eigen challenge</span>','soft new','Eigen challenge'):
     page==='link'&&!demo?btn('sync',icon('sync')+'<span>Vernieuwen</span>','soft new','Vernieuwen'):'';
@@ -128,6 +128,7 @@ function heading(){
 }
 function render(fetchPage=true){
   if(!state)return;
+  if(page!=='planner')placeStop();
   const focus=document.activeElement?.dataset?.act;
   const note=demo?'Demo met fictieve gegevens. Wijzigingen verdwijnen als je de demo opnieuw start.':localMode?'Lokaal · gegevens op deze pc · Atlas '+esc(state.daily.version):'';
   root.innerHTML=sidebar()+'<main>'+(note?'<div class="notice">'+note+'</div>':'')+heading()+
