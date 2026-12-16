@@ -106,6 +106,8 @@ async function backupLoad(){
 // Onthulling van een nieuw achievement. Meer dan drie tegelijk komen samen in één overzicht.
 const reveal=document.querySelector('#unlock');
 let revealed=[];
+// Wat je al zag. Een verversing met het venster open mag het niet opnieuw tonen.
+const shown=new Set();
 function showReveal(list){
   revealed=list.map(a=>a.id);
   const many=list.length>1,best=[...list].sort((a,b)=>rarityOrder.slice(0,6).indexOf(b.rarity)-rarityOrder.slice(0,6).indexOf(a.rarity))[0];
@@ -117,10 +119,10 @@ function showReveal(list){
   reveal.showModal();
 }
 function celebrate(){
-  const fresh=state?.game.fresh??[];
+  const fresh=(state?.game.fresh??[]).filter(a=>!shown.has(a.id));
   if(!fresh.length||document.querySelector('dialog[open]')||document.hidden)return;
   const list=fresh.length>3?fresh:fresh.slice(0,1);
-  state.game.fresh=fresh.filter(a=>!list.includes(a));
+  for(const a of list)shown.add(a.id);
   showReveal(list);
 }
 reveal.addEventListener('close',()=>{
