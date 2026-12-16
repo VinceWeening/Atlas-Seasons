@@ -37,14 +37,14 @@ function questDetail(id){
   const r=routine(id);if(!r)return;
   const d=state.daily,now=d.current.find(x=>x.routine===id),ok=now?.action==='done',future=d.day>state.now,seen=d.insights.find(i=>i.id===id);
   const proof=r.verify?'Vanaf '+num(r.verify.min)+' '+units[r.verify.metric]+(r.proof?.value!=null?' · nu '+num(r.proof.value):''):'Je vinkt deze zelf af';
-  const facts=line('Skill',r.skill)+line('Beloning','+'+r.xp+' XP · '+efforts[r.effort])+line('Duur',duration(r.minutes))+
+  const facts=line('Skill',r.skill)+line('Beloning','+'+r.xp+' XP · '+efforts[r.effort])+line('Duur',duration(r.minutes))+(r.travel||r.prep?line('Eromheen',[r.travel&&duration(r.travel)+' reizen heen en terug',r.prep&&duration(r.prep)+' omkleden'].filter(Boolean).join(' · ')):'')+
     (r.archived?'':line('Deze week',r.count+' keer · doel '+r.target))+line('Controle',proof)+(seen?.samples?line('Jouw keuzes in 8 weken',seen.done+' van '+seen.samples+' keer gedaan'):'');
   if(r.archived)return show(r.label,facts+'<div class="actions gap">'+btn('quest-back:'+id,'Terugzetten','primary')+'</div>');
   const slot=proposals().find(p=>p.r.id===id&&p.at!=null);
   const time=now?.at??(slot?hm(slot.at).replace('.',':'):'');
   show(r.label,'<p>'+esc(now?.note||r.task)+'</p>'+facts+
     (ok?'<div class="actions gap">'+btn('undo:'+id,'Heropenen','soft'):
-      '<label>Toelichting (optioneel)<input id="reason" maxlength="300" autocomplete="off"></label><div class="actions">'+(future?'':btn('done:'+id,'Voltooid','primary'))+btn('defer:'+id,'Uitstellen','soft')+btn('skip:'+id,'Overslaan','soft')+(now&&now.action!=='undo'?btn('undo:'+id,'Keuze wissen','ghost'):''))+'</div>'+
+      '<label>Toelichting (optioneel)<input id="reason" maxlength="300" autocomplete="off"></label><div class="actions">'+(future?'':btn('done:'+id,'Voltooid','primary'))+btn('defer:'+id,'Uitstellen','soft')+btn('skip:'+id,'Overslaan','soft')+(d.day>=state.now&&(now?.action==='accept'||slot)?btn('event-busy:'+[d.day,id,now?.at?minuteIn(now.at):slot?.at??'',now?.action==='accept'?1:0].join('|'),'Ik kan dan niet','soft'):'')+(now&&now.action!=='undo'?btn('undo:'+id,'Keuze wissen','ghost'):''))+'</div>'+
     (ok||d.day<state.now?'':'<form id="plan" data-id="'+id+'"><div class="two keep"><label>Inplannen om<input type="time" name="at" required value="'+time+'"></label><button class="soft" style="align-self:end;min-height:44px">Op mijn planning</button></div>'+noteField(now?.note,r)+'</form>')+
     '<div class="actions gap">'+btn('quest-edit:'+id,'Aanpassen','ghost')+btn('quest-archive:'+id,'Archiveren','ghost')+'</div>');
 }
@@ -58,6 +58,7 @@ async function questForm(id){
     '<fieldset><legend>Moeilijkheid</legend>'+picks('effort',[1,2,3].map(n=>[n,efforts[n]+' <small>+'+(id!=='new'&&r.effort===n?r.xp:data.xp[n])+'</small>']),r.effort)+'</fieldset>'+
     '<fieldset><legend>Hoe vaak</legend>'+picks('cadence',[['day','Elke dag'],['week','Per week']],r.cadence)+'</fieldset>'+
     '<div class="two"><label>Keer per week<input type="number" inputmode="numeric" name="times" min="1" max="7" required value="'+(r.cadence==='day'?3:r.targets[1]||1)+'"></label><label>Duur in minuten<input type="number" inputmode="numeric" name="minutes" min="1" max="600" required value="'+r.minutes+'"></label></div>'+
+    '<div class="two gap"><label>Reistijd, enkele reis (minuten)<input type="number" inputmode="numeric" name="travel" min="0" max="180" required value="'+(r.travel??0)+'"></label><label>Omkleden na afloop (minuten)<input type="number" inputmode="numeric" name="prep" min="0" max="180" required value="'+(r.prep??0)+'"></label></div>'+
     '<div class="two gap"><label>Automatisch afvinken<select name="metric"><option value="">Nee, ik vink zelf af</option>'+data.evidence.map(e=>'<option value="'+e.id+'" '+(e.id===metric?'selected':'')+'>'+esc(e.label)+(e.ready?'':' · nog niet gekoppeld')+'</option>').join('')+'</select></label>'+
     '<label><span id="minLabel">Vanaf'+(kind?' · '+esc(kind.unit):'')+'</span><input type="number" inputmode="numeric" name="min" min="1" '+(kind?'max="'+kind.max+'"':'disabled')+' value="'+(r.verify?.min??'')+'"></label></div>'+
     '<div class="actions"><button class="primary">'+(id==='new'?'Challenge toevoegen':'Opslaan')+'</button></div></form>');
@@ -96,7 +97,7 @@ Object.assign(submits,{
   async quest(b,f){
     const id=f.dataset.id;
     await api('/ui/challenge',{...(id==='new'?{}:{id}),label:b.label,skill:b.skill,effort:Number(b.effort),cadence:b.cadence,todo:b.todo.trim(),
-      ...(b.cadence==='week'?{times:Number(b.times)}:{}),minutes:Number(b.minutes),...(b.metric?{metric:b.metric,min:Number(b.min)}:{})});
+      ...(b.cadence==='week'?{times:Number(b.times)}:{}),minutes:Number(b.minutes),travel:Number(b.travel),prep:Number(b.prep),...(b.metric?{metric:b.metric,min:Number(b.min)}:{})});
     pageData.quest=null;modal.close();await load();toast(id==='new'?'Challenge toegevoegd':'Opgeslagen');
   }
 });

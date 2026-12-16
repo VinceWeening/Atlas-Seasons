@@ -9,7 +9,7 @@ function planningState(p){
 }
 Object.assign(handlers,{async 'planning-on'(){
   await source('google');
-  for(const name of ['calendar','titles','write'])modal.querySelector('[name='+name+']').checked=true;
+  for(const name of ['calendar','titles','write','edit'])modal.querySelector('[name='+name+']').checked=true;
 }});
 function agendaPage(){
   return '<div class="switches modulebar">'+btn('page:planner',icon('calendar')+' Naar agenda','soft')+btn('page:link','Koppelingen','soft')+btn('cal-add',icon('plus')+' Abonnement','primary')+'</div><div id="agendaList">Agenda’s ophalen…</div>';
@@ -23,7 +23,8 @@ async function agendaLoad(){
       '<div class="switches">'+btn('cal-list','Agenda’s kiezen','primary')+btn('source:calendar','Google koppelen','soft')+'</div></section>';
     const list=c.feeds.map(x=>'<div class="subscription"><h4>'+esc(x.name)+'</h4><p>'+(x.busy?'Telt mee voor je planning':'Alleen bekijken')+'</p><div class="switches">'+
       btn('cal-view:'+x.id,'Komende 15 dagen','soft')+btn((x.busy?'cal-off:':'cal-on:')+x.id,x.busy?'Niet meetellen':'Meetellen','soft')+btn('cal-remove:'+x.id,'Verwijderen','soft')+'</div></div>').join('');
-    target.innerHTML=google+'<section class="panel"><h3>Abonnementen</h3><p>Voeg een iCal-link toe voor bijvoorbeeld sport of school. Atlas telt alleen bezette tijd met begin- en eindtijd mee. Overlap telt één keer.</p>'+
+    const trips='<section class="panel"><h3>Reistijd</h3><p>Hoe lang ben je onderweg naar een afspraak? Atlas houdt die tijd ervoor en erna vrij. Bij een challenge stel je dat apart in.</p><div id="tripRows">'+c.feeds.map(x=>tripRow(x.id,x.name,c.trips)).join('')+'</div></section>';
+    target.innerHTML=google+trips+'<section class="panel"><h3>Abonnementen</h3><p>Voeg een iCal-link toe voor bijvoorbeeld sport of school. Atlas telt alleen bezette tijd met begin- en eindtijd mee. Overlap telt één keer.</p>'+
       (list||btn('cal-add','Eerste abonnement toevoegen','soft'))+'</section>';
     if(c.google){
       const rows=target.querySelector('#googleRows');
@@ -32,10 +33,16 @@ async function agendaLoad(){
         const {items}=await api('/ui/google-list');
         if(!rows.isConnected)return;
         rows.innerHTML=items.map(x=>btn('cal-times:'+encodeURIComponent(x.id),'<span><b>'+esc(x.name)+'</b><sub>'+(c.ids.includes(x.id)||c.ids.includes(x.raw)?'Telt mee':'Alleen bekijken')+'</sub></span>'+icon('right'),'haRow')).join('')||'Geen agenda’s gevonden.';
+        target.querySelector('#tripRows').insertAdjacentHTML('afterbegin',items.filter(x=>c.ids.includes(x.id)||c.ids.includes(x.raw)).map(x=>tripRow(x.id,x.name,c.trips)).join(''));
       }catch(e){rows.textContent=e.message;}
     }
   }catch(e){target.textContent=e.message;}
 }
+const tripRow=(id,name,trips)=>'<label class="toggle tripRow">'+esc(name)+tripSelect(trips[id]??0).replace('name="trip"','data-trip="'+esc(id)+'"')+'</label>';
+document.addEventListener('change',async e=>{
+  const id=e.target.dataset?.trip;if(id===undefined)return;
+  try{await api('/ui/trip',{source:id,minutes:Number(e.target.value)});clearSchedule();toast('Reistijd opgeslagen');}catch(err){error(err);}
+});
 async function agendaAction(cmd,id){
   if(cmd==='cal-add'){
     show('Abonneer op agenda','<p>Plak de privélink van de kalender. Atlas controleert de link en bewaart hem op deze installatie.</p><form id="cal-add"><label>Naam<input name="name" maxlength="70" required placeholder="Bijvoorbeeld tennis"></label><label>Agenda-URL<input name="url" type="password" maxlength="4096" required autocomplete="off" placeholder="webcal://… of https://…"></label>'+toggle('busy','Meetellen voor mijn weekplanning',false)+'<button class="primary">Controleren en toevoegen</button></form>');return;
@@ -92,7 +99,7 @@ function plannerPage(){
   return '<section class="panel planner"><div class="planTools"><div class="switches">'+
     small('week-shift:-7','left','Vorige week')+btn('date',stamp(monday)+' – '+stamp(dayadd(monday,6)),'soft')+
     small('week-shift:7','right','Volgende week')+btn('pick:'+state.now,'Vandaag','soft')+'</div>'+
-    (demo?'':btn('page:agendas',icon('gear')+' Beheren','soft'))+'</div><div id="plannerBody" role="status">Week ophalen…</div></section>';
+    '<div class="switches">'+btn('event-new:'+(state.daily.day>=state.now?state.daily.day:''),icon('plus')+' Afspraak','soft')+(demo?'':btn('page:agendas',icon('gear')+' Beheren','soft'))+'</div></div><div id="plannerBody" role="status">Week ophalen…</div></section>';
 }
 async function plannerLoad(){
   const target=$('#plannerBody'),monday=state.daily.week.week;
@@ -128,25 +135,27 @@ function plannerDay(day){
     return '<div class="planDay"><h3>'+(d===state.now?'Vandaag · ':'')+date(d,{weekday:'long',day:'numeric',month:'long'})+'</h3>'+
       byDay[i].map(e=>{
         const s=sources[e.index],when=e.allDay?'Hele dag':(d>e.first?'00.00':clock(e.start))+' – '+(d<e.last?'24.00':clock(e.end));
-        return '<article class="planEvent '+toneOf(e.index)+'"><time>'+when+'</time><div><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Alleen bekijken')+(e.free?' · Vrij':'')+'</sub></div></article>';
+        return btn(eventAct(s.id,e),'<time>'+when+'</time><span><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Telt niet mee')+(e.free?' · Vrij':'')+(s.trip&&!e.allDay?' · '+duration(s.trip)+' reizen':'')+'</sub></span>'+icon(eventLock(s,e)?'right':'edit'),'planEvent '+toneOf(e.index));
       }).join('')+(byDay[i].length?'':'<p>Geen afspraken gevonden voor deze dag.</p>')+'</div>';
   }).join('')||'<p>'+(sources.some(s=>s.failed)?'Agenda deels onbereikbaar. Controleer de meldingen hieronder.':'Geen afspraken gevonden voor deze week.')+'</p>';
 }
 
 // Vandaag en de weekagenda delen één aanvraag van twee minuten. Afspraakteksten worden nooit opgeslagen.
-let weekRequest,weekSeen;
-function clearSchedule(){weekRequest=null;weekSeen=null;plannerData=null;}
+const weekAsked=new Map(),weekSeen=new Map();
+function clearSchedule(){weekAsked.clear();weekSeen.clear();plannerData=null;}
 function getSchedule(monday){
-  if(weekRequest?.week===monday&&weekRequest.expires>Date.now())return weekRequest.result;
-  const entry={week:monday,expires:Date.now()+120000};
+  const hit=weekAsked.get(monday);
+  if(hit?.expires>Date.now())return hit.result;
+  const entry={expires:Date.now()+120000};
   entry.result=api('/ui/schedule?date='+monday).then(data=>{
     for(const s of data.sources)if(/\S@\S/.test(s.name))s.name='Persoonlijk';
-    weekSeen={week:monday,data};return data;
+    if(weekAsked.get(monday)===entry)weekSeen.set(monday,data);
+    return data;
   },e=>{
-    if(weekRequest===entry)weekRequest=null;
+    if(weekAsked.get(monday)===entry)weekAsked.delete(monday);
     throw e;
   });
-  weekRequest=entry;return entry.result;
+  weekAsked.set(monday,entry);return entry.result;
 }
 // Wat er van deze week al bekend is, zonder te wachten.
-const knownSchedule=monday=>weekSeen?.week===monday?weekSeen.data:null;
+const knownSchedule=monday=>weekSeen.get(monday)??null;

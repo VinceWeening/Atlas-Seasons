@@ -1,7 +1,8 @@
 import {pathToFileURL} from 'node:url';
 import {randomBytes} from 'node:crypto';
 import {open,config,local} from './store.js';
-import {add,monday} from './base.js';
+import {add,check,day,line,monday} from './base.js';
+import {moment,period} from './own.js';
 import {midnight} from './collect/providers.js';
 import {api} from './server.js';
 
@@ -15,13 +16,40 @@ const week=[
   [['Werk',16,22,0]],
   [['Koffie bij oma',14,16,0]]
 ];
-function agenda(from){
-  const sources=['Persoonlijk','School en stage','Sport'].map((name,i)=>({id:'demo-'+i,name,busy:true,events:[]}));
-  for(let i=0;i<7;i++){
-    const d=add(from,i),start=midnight(d);
-    for(const [title,a,b,s] of week[(new Date(d).getUTCDay()+6)%7])sources[s].events.push({title,start:start+a*3600000,end:start+b*3600000});
+// School is een abonnement, dus die afspraken staan vast. De rest kun je aanpassen, tot je de demo opnieuw start.
+function calendars(){
+  const weeks=new Map(),added=[];
+  const names=['Persoonlijk','School en stage','Sport'];
+  function rows(from){
+    if(!weeks.has(from))weeks.set(from,Array.from({length:7},(_,i)=>add(from,i)).flatMap(d=>week[(new Date(d).getUTCDay()+6)%7]
+      .map(([title,a,b,s],i)=>({id:d+'-'+i,source:s,title,start:moment(d,a*60),end:moment(d,b*60)}))));
+    return weeks.get(from);
   }
-  return {sources,warnings:[]};
+  function agenda(from){
+    const a=midnight(from),b=midnight(add(from,7));
+    // Wat je naar een andere week verschuift, komt daar ook terecht.
+    const all=[rows(add(from,-7)),rows(from),rows(add(from,7)),added].flat().filter(e=>e.start<b&&e.end>a);
+    return {sources:names.map((name,i)=>({id:'demo-'+i,kind:i===1?'feed':'google',name,busy:true,owner:i!==1,edit:i!==1,
+      events:all.filter(e=>e.source===i).map(({source,...e})=>e).sort((x,y)=>x.start-y.start)})),warnings:[]};
+  }
+  function edit(b){
+    const i=names.findIndex((_,i)=>'demo-'+i===b.source);
+    check(i>=0&&i!==1,'Deze agenda kun je alleen bekijken. Het is een abonnement.',403);
+    const at=b.date===undefined?{}:(({start,stop})=>({start:moment(day(b.date),start),end:moment(b.date,stop)}))(period(b));
+    if(b.action==='add'){const id='extra-'+added.length;added.push({id,source:i,title:line(b.title,200,'Geef een titel'),...at});return {ok:true,id};}
+    const list=[added,...weeks.values()].find(l=>l.some(e=>e.id===b.id&&e.source===i)),e=list?.find(e=>e.id===b.id);
+    check(e,'Deze afspraak bestaat niet meer',404);
+    if(b.action==='remove')list.splice(list.indexOf(e),1);
+    else Object.assign(e,at,b.title===undefined?{}:{title:line(b.title,200,'Geef een titel')});
+    return {ok:true};
+  }
+  return {agenda:d=>agenda(monday(d)),edit};
+}
+// Een ledpaneel dat niet bestaat, zodat je de knoppen kunt proberen.
+function fakePanel(){
+  let s={xp:true,party:true,on:false};
+  const info=()=>({linked:true,...s,status:s.on?'ok':'uit'});
+  return {info,edit(b){s={...s,xp:b.xp===true,party:b.party===true};return info();},async power(b){s.on=b.on===true;return info();},async test(){return info();},soon(){}};
 }
 // No collector, settings, credentials or on-disk database in preview mode.
 export function preview(){
@@ -69,7 +97,7 @@ export function preview(){
   db.seen(db.medals.overview().filter(a=>a.fresh).map(a=>a.id).slice(0,-1));
   const on=at=>({enabled:true,success:new Date(Date.now()-at*60000).toISOString(),rows:7});
   const sources={calendar:on(4),home:on(1),hevy:on(22),github:on(22),garmin:{enabled:false},strava:{enabled:false},spotify:{enabled:false}};
-  const server=api(db,randomBytes(32).toString('hex'),{status:()=>({sources}),agenda:d=>agenda(monday(d))},'demo');
+  const server=api(db,randomBytes(32).toString('hex'),{status:()=>({sources}),...calendars()},'demo',null,null,fakePanel());
   server.once('close',()=>db.close());
   return server;
 }

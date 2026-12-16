@@ -4,7 +4,8 @@ import {evidence,seasonStart,betaYear,skills,xpByEffort} from './rules.js';
 
 // Aanvulling op de drie routines uit routines.json.
 const extra={
-  gym:{minutes:75,verify:{metric:'strength',min:1}},
+  // Reistijd is een enkele reis. Na afloop komt er tijd bij voor omkleden en douchen.
+  gym:{minutes:75,travel:15,prep:15,verify:{metric:'strength',min:1}},
   build:{minutes:30,verify:{metric:'code',min:1}},
   learn:{minutes:10,verify:{metric:'questions',min:10}}
 };
@@ -30,11 +31,11 @@ export function challenges(db,storage,base,context){
     const own=new Map(db.prepare('SELECT id,data,archived FROM challenges ORDER BY rowid').all()
       .map(r=>[r.id,{...JSON.parse(r.data),id:r.id,archived:r.archived===1}]));
     const out=base().routines.map(r=>{
-      const item={cadence:'week',minutes:30,verify:null,since:seasonStart(betaYear),...extra[r.id],effort:2,...r,...own.get(r.id)};
+      const item={cadence:'week',minutes:30,travel:0,prep:0,verify:null,since:seasonStart(betaYear),...extra[r.id],effort:2,...r,...own.get(r.id)};
       own.delete(r.id);
       return item;
     });
-    out.push(...[...own.values()].filter(x=>x.label).map(x=>({...x,custom:true})));
+    out.push(...[...own.values()].filter(x=>x.label).map(x=>({travel:0,prep:0,...x,custom:true})));
     for(const r of out)r.task=task(r);
     return everything?out:out.filter(x=>!x.archived);
   }
@@ -47,6 +48,8 @@ export function challenges(db,storage,base,context){
     check(['day','week'].includes(b.cadence),'Kies elke dag of per week');
     check(b.cadence==='day'||number(b.times,7)&&b.times>0,'Kies 1 tot en met 7 keer per week');
     check(number(b.minutes,600)&&b.minutes>0,'Kies een duur van 1 tot en met 600 minuten');
+    const around=(value,before)=>{const n=value===undefined?before??0:value;check(number(n,180),'Kies een reistijd en omkleedtijd van maximaal 180 minuten');return n;};
+    const travel=around(b.travel,old?.travel),prep=around(b.prep,old?.prep);
     const todo=b.todo===undefined?old?.todo??'':b.todo===''?'':line(b.todo,140,'Beschrijf in maximaal 140 tekens wat je gaat doen');
     let verify=null;
     if(b.metric){
@@ -58,7 +61,7 @@ export function challenges(db,storage,base,context){
     const keep=old&&JSON.stringify(old.verify)===JSON.stringify(verify);
     const id=old?.id??'c-'+randomBytes(5).toString('hex');
     write.run(id,JSON.stringify({label,skill:b.skill,effort:b.effort,xp:old?.effort===b.effort?old.xp:xpByEffort[b.effort],
-      cadence:b.cadence,minutes:b.minutes,verify,todo,
+      cadence:b.cadence,minutes:b.minutes,travel,prep,verify,todo,
       // Een nieuwe controle telt vanaf vandaag, zodat je niet met terugwerkende kracht XP krijgt.
       since:keep?old.since:today,
       targets:b.cadence==='day'?[7,7,7]:old?.cadence==='week'&&old.targets[1]===b.times?old.targets:spread(b.times)}),old?.archived?1:0);

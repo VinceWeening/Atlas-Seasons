@@ -4,6 +4,7 @@ import {isIP} from 'node:net';
 import {Worker} from 'node:worker_threads';
 import {randomUUID} from 'node:crypto';
 import {bearer,ensure,get,read,save,settings} from './settings.js';
+import {eventFields,locked} from './events.js';
 
 export function subscription(value){
   ensure(typeof value==='string'&&value.length<=4096,'calendar');
@@ -69,10 +70,10 @@ export async function googleList(c){
   // De eigen agenda met geplande challenges telt niet mee: Atlas toont die planning zelf al.
   let pageToken;const items=[],own=read('planning')?.calendar;
   for(let i=0;i<10;i++){
-    const query=new URLSearchParams({maxResults:250,fields:'items(id,primary,summary,summaryOverride,selected),nextPageToken'});
+    const query=new URLSearchParams({maxResults:250,fields:'items(id,primary,summary,summaryOverride,selected,accessRole),nextPageToken'});
     if(pageToken)query.set('pageToken',pageToken);
     const data=await get('https://www.googleapis.com/calendar/v3/users/me/calendarList?'+query,{headers:{authorization:'Bearer '+access}});
-    for(const entry of data.items||[])if(!own||entry.id!==own)items.push({id:entry.primary?'primary':entry.id,name:entry.summaryOverride||entry.summary||entry.id,raw:entry.id,visible:entry.selected===true});
+    for(const entry of data.items||[])if(!own||entry.id!==own)items.push({id:entry.primary?'primary':entry.id,name:entry.summaryOverride||entry.summary||entry.id,raw:entry.id,visible:entry.selected===true,owner:entry.accessRole==='owner'});
     pageToken=data.nextPageToken;
     if(!pageToken)return items;
   }
@@ -126,25 +127,30 @@ export async function schedule(c,from,until,load=readFeed){
   if(selected.length){
     let names=[];
     try{names=await googleList(c);}catch{warnings.push('Google-agendanamen ontbreken. Verbind Google opnieuw.');}
-    const calendars=selected.map(id=>({id,name:names.find(n=>n.id===id||n.raw===id)?.name||(id==='primary'?'Google Agenda':id),busy:true,events:[]}));
+    const calendars=selected.map(id=>{
+      const n=names.find(n=>n.id===id||n.raw===id);
+      return {id,kind:'google',name:n?.name||(id==='primary'?'Google Agenda':id),owner:n?.owner===true,busy:true,events:[]};
+    });
     // Calendars checked in Google are visible even when excluded from Atlas targets.
     for(const n of names){
       if(n.visible&&!selected.includes(n.id)&&!selected.includes(n.raw))
-        calendars.push({id:n.id,name:n.name,busy:false,events:[]});
+        calendars.push({id:n.id,kind:'google',name:n.name,owner:n.owner,busy:false,events:[]});
     }
     sources.push(...calendars);
     try{
       const headers={authorization:'Bearer '+await bearer('google',c)};
       const fallback=[];
       for(const source of calendars){
-        if(!c.calendar.titles){fallback.push(source);continue;}
+        if(!c.calendar.titles&&!c.calendar.edit){fallback.push(source);continue;}
         try{
           const q=new URLSearchParams({timeMin,timeMax,singleEvents:'true',orderBy:'startTime',maxResults:500,timeZone:'Europe/Amsterdam',
-            fields:'nextPageToken,items(status,summary,start,end,transparency)'});
+            fields:'nextPageToken,items('+eventFields+')'});
           const data=await get('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(source.id)+'/events?'+q,{headers});
           if(data.nextPageToken)warnings.push(source.name+' · alleen de eerste 500 afspraken.');
           const stamp=x=>Date.parse(x.dateTime||x.date+'T00:00:00Z');
+          source.edit=source.owner&&c.calendar.edit===true;
           source.events=(data.items||[]).filter(e=>e.status!=='cancelled'&&e.start&&e.end).map(e=>({
+            id:e.id,lock:locked(e),series:!!e.recurringEventId,
             title:String(e.summary||'').slice(0,200),start:stamp(e.start),end:stamp(e.end),
             dayStart:e.start.date,dayEnd:e.end.date,allDay:!!e.start.date,free:e.transparency==='transparent'
           }));
@@ -166,10 +172,10 @@ export async function schedule(c,from,until,load=readFeed){
     }catch{for(const s of calendars)if(!s.events.length)s.failed=true;warnings.push('Google Agenda kon niet volledig worden gelezen. Controleer de koppeling.');}
   }
   for(const feed of feeds(c)){
-    const source={name:feed.name,busy:feed.busy,events:[]};
+    const source={id:feed.id,kind:'feed',name:feed.name,busy:feed.busy,events:[]};
     sources.push(source);
     try{source.events=await load(feed.url,from,until,true);}
     catch{source.failed=true;warnings.push(feed.name+' · abonnement niet bereikbaar.');}
   }
-  return {sources:sources.map(({name,busy,events,failed,blind})=>({name,busy,events,failed:!!failed,blind:!!blind})),warnings:[...new Set(warnings)]};
+  return {sources:sources.map(({id,kind,name,busy,events,failed,blind,owner,edit})=>({id,kind,name,busy,events,failed:!!failed,blind:!!blind,owner:!!owner,edit:!!edit})),warnings:[...new Set(warnings)]};
 }

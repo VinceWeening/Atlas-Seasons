@@ -51,6 +51,7 @@ export function weekplans(db,{list,context,settings,agenda,plan,record,today:day
   function move(b,today=local()[0]){
     const from=day(b.date),to=b.to===undefined?from:day(b.to),row=dayOf(from).find(x=>x.routine===b.routine);
     check(row?.action==='accept','Deze challenge staat niet meer op je planning',409);
+    const reason=b.reason?line(b.reason,200,'Geef een reden van maximaal 200 tekens'):'';
     const at=b.at===undefined?row.at:b.at,note=b.note===undefined?row.note??'':noteText(b.note);
     check(at===null||typeof at==='string'&&clock.test(at),'Kies een geldige tijd');
     if(to!==from){
@@ -59,7 +60,7 @@ export function weekplans(db,{list,context,settings,agenda,plan,record,today:day
     }
     db.exec('BEGIN IMMEDIATE');
     try{
-      if(to!==from){record({date:from,routine:b.routine,action:'undo'});write(from,b.routine,'');}
+      if(to!==from){record({date:from,routine:b.routine,action:'undo',reason});write(from,b.routine,'');}
       if(to!==from||at!==row.at)record({date:to,routine:b.routine,action:'accept',reason:at?'om '+at:''});
       write(to,b.routine,note);
       db.exec('COMMIT');
@@ -74,7 +75,7 @@ export function weekplans(db,{list,context,settings,agenda,plan,record,today:day
       knownDays:p.knownDays,busyMinutes:p.busyMinutes,level:p.mode,
       days:days.map(d=>({date:d,busy:context(d).busyMinutes??null})),
       planned:days.flatMap(d=>dayOf(d).filter(x=>x.action==='accept'||x.action==='done').map(x=>({date:d,routine:x.routine,at:x.at,action:x.action,note:x.note}))),
-      routines:p.routines.map(({id,label,skill,xp,effort,cadence,minutes,count,target,task})=>({id,label,skill,xp,effort,cadence,minutes,count,target,task,
+      routines:p.routines.map(({id,label,skill,xp,effort,cadence,minutes,travel,prep,count,target,task})=>({id,label,skill,xp,effort,cadence,minutes,travel,prep,count,target,task,
         goals:Object.fromEntries(modes.slice(0,4).map(m=>[m,weekGoal(m,list().find(r=>r.id===id),index)]))}))};
   }
   function choose(b,today=local()[0]){

@@ -49,3 +49,18 @@ test('keuzes, status en zonder koppeling gebeurt er niets',async()=>{
   const none=setup(false);await none.p.tick();assert.equal(none.sent.length,0);assert.equal(none.p.info().linked,false);
   await assert.rejects(none.p.test(),/nog niet gekoppeld/);
 });
+
+test('aan en uit vanuit de app, met een duidelijke melding als de laptop uit staat',async()=>{
+  const {p,sent,net}=setup(),night=at('2026-12-16','23:00');
+  net.reply={power:true,bridge:true};
+  assert.equal((await p.power({on:true},night)).on,true);
+  assert.equal(sent.at(-2).power,true);
+  assert.ok(sent.at(-1).xp,'na het aanzetten zie je je stand meteen');
+  await p.tick(at('2026-12-17','00:30'));assert.ok(sent.at(-1).xp);
+  await p.tick(at('2026-12-17','01:30'));assert.equal(sent.at(-1).xp,null,'na twee uur weer donker');
+  net.reply={power:false,bridge:true};assert.equal((await p.power({on:false},night)).status,'uit');
+  net.reply={power:false,bridge:false};await assert.rejects(p.power({on:true},night),/laptop/);
+  net.reply={power:false,bridge:true};await assert.rejects(p.power({on:true},night),/stekker/);
+  net.status=0;await assert.rejects(p.power({on:true},night),/LED Studio/);
+  await assert.rejects(p.power({on:'aan'}));
+});

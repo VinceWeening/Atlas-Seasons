@@ -11,11 +11,12 @@ const hash=text=>createHash('sha256').update(text).digest('hex');
 // Vaste id per challenge en dag, zodat een herhaalde poging nooit een dubbele afspraak geeft.
 export const eventId=(day,routine,n=0)=>'atlas'+hash(day+'|'+routine+(n?'|'+n:'')).slice(0,40);
 
-export function event({day,at,label,minutes,xp,skill,task='',note=''}){
+export function event({day,at,label,minutes,xp,skill,task='',note='',travel=0}){
   const stamp=n=>({dateTime:shift(day,Math.floor(n/1440))+'T'+[n/60%24,n%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')+':00',timeZone});
   const from=at&&at.split(':').reduce((h,m)=>Number(h)*60+Number(m));
+  const leave=at&&travel?'Vertrek om '+stamp(Math.max(0,from-travel)).dateTime.slice(11,16).replace(':','.')+' ('+travel+' min reizen).\n\n':'';
   return {summary:note?label+' · '+note:label,status:'confirmed',
-    description:(note||task?(note||task)+'\n\n':'')+'Goed voor '+xp+' XP '+skill+'. Ingepland met Atlas Seasons. Verschuif je deze afspraak hier, dan schuift hij in Atlas mee.',
+    description:leave+(note||task?(note||task)+'\n\n':'')+'Goed voor '+xp+' XP '+skill+'. Ingepland met Atlas Seasons. Verschuif je deze afspraak hier, dan schuift hij in Atlas mee.',
     // Zonder tijd wordt het een hele dag die je beschikbaarheid niet blokkeert.
     ...(at?{start:stamp(from),end:stamp(from+minutes),transparency:'opaque'}:{start:{date:day},end:{date:shift(day,1)},transparency:'transparent'})};
 }

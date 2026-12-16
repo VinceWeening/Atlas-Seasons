@@ -112,7 +112,8 @@ export function alerts(store,{read=readFile,save=saveFile,post=fetch,agenda=dayE
   const what=(r,x)=>x.note||r.task;
   async function morning(d){
     const t=store.today(d),by=new Map(t.week.routines.map(r=>[r.id,r])),lines=[];
-    let events=[];try{events=await agenda(d);}catch{/* zonder agenda blijft de briefing bruikbaar */}
+    let events=store.own.events(d,d).map(e=>({...e,on:local(new Date(e.start))})).filter(e=>e.on[0]===d).map(e=>({at:e.on[1],title:e.title}));
+    try{events=[...events,...await agenda(d)];}catch{/* zonder agenda blijft de briefing bruikbaar */}
     const rows=[...events.map(e=>({at:e.at,text:e.title})),...t.current.filter(x=>x.action==='accept'&&by.has(x.routine)).map(x=>({at:x.at,text:by.get(x.routine).label+(x.note?': '+x.note:'')}))]
       .sort((a,b)=>(a.at??'').localeCompare(b.at??''));
     for(const x of rows.slice(0,5))lines.push((x.at?dot(x.at)+' ':'')+x.text);
@@ -131,8 +132,9 @@ export function alerts(store,{read=readFile,save=saveFile,post=fetch,agenda=dayE
       const all=new Map(store.quests.list().map(r=>[r.id,r]));
       for(const x of store.today(d).current){
         const r=all.get(x.routine);if(x.action!=='accept'||!x.at||!r)continue;
-        const left=minutes(x.at)-t;
-        if(left>0&&left<=s.lead)plan('before|'+d+'|'+x.routine+'|'+x.at,()=>({title:(left===1?'Over 1 minuut: ':'Over '+left+' minuten: ')+r.label,body:what(r,x)+'\n'+dot(x.at)+' · '+r.minutes+' min · +'+r.xp+' XP',tag:'before-'+x.routine,page:'home'}),{ttl:left*60,urgent:true});
+        // Met reistijd telt niet het begin, maar het moment waarop je de deur uit moet.
+        const left=minutes(x.at)-(r.travel??0)-t;
+        if(left>0&&left<=s.lead)plan('before|'+d+'|'+x.routine+'|'+x.at,()=>({title:(left===1?'Over 1 minuut':'Over '+left+' minuten')+(r.travel?' vertrekken: ':': ')+r.label,body:what(r,x)+'\n'+(r.travel?'Begint om ':'')+dot(x.at)+' · '+r.minutes+' min · +'+r.xp+' XP',tag:'before-'+x.routine,page:'home'}),{ttl:left*60,urgent:true});
       }
     }
     const week=monday(d),ahead=add(week,7);

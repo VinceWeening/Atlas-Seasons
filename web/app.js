@@ -169,7 +169,7 @@ async function source(k){
   let href=links[k];
   if(loc[k]&&/^https?:\/\//i.test(o.url))href=o.url.replace(/\/$/,'')+loc[k];
   if(href)html+='<a rel="noopener noreferrer" target="_blank" href="'+esc(href)+'">Open '+esc(names[k]||'Google Cloud')+' ↗</a>';
-  html+='<form id="source" data-name="'+k+'">'+(k==='google'?toggle('calendar','Agenda',config.calendar.enabled)+toggle('titles','Afspraaktitels lezen (opnieuw verbinden)',config.calendar.titles)+toggle('write','Planning in Google Agenda zetten (opnieuw verbinden)',config.calendar.write)+toggle('gmail','Gmail',config.gmail.enabled):toggle('enabled','Ingeschakeld',o.enabled||(k==='home'&&!o.token)));
+  html+='<form id="source" data-name="'+k+'">'+(k==='google'?toggle('calendar','Agenda',config.calendar.enabled)+toggle('titles','Afspraaktitels lezen (opnieuw verbinden)',config.calendar.titles)+toggle('write','Planning in Google Agenda zetten (opnieuw verbinden)',config.calendar.write)+toggle('edit','Mijn eigen afspraken aanpassen (opnieuw verbinden)',config.calendar.edit)+toggle('gmail','Gmail',config.gmail.enabled):toggle('enabled','Ingeschakeld',o.enabled||(k==='home'&&!o.token)));
   for(const field of fields[k].split(' ').filter(Boolean)){
     const secret=['key','token','clientSecret'].includes(field);
     if(field==='includePrivate'){html+=toggle(field,labels[field],o[field]);continue;}
@@ -180,7 +180,7 @@ async function source(k){
     html+='</label>';
   }
   if(k==='home'&&o.enabled)html+=btn('page:house','Apparaten en entiteiten','soft');
-  if(k==='google')html+='<p>Atlas zet geplande challenges in een eigen agenda Atlas Seasons. Verschuif of verwijder je er een in Google, dan neemt Atlas dat over. Je andere afspraken kan Atlas niet wijzigen.</p>';
+  if(k==='google')html+='<p>Atlas zet geplande challenges in een eigen agenda Atlas Seasons. Verschuif of verwijder je er een in Google, dan neemt Atlas dat over. Met Mijn eigen afspraken aanpassen kun je ook je gewone afspraken vanuit Atlas verzetten. Abonnementen en agenda’s van anderen blijven alleen te bekijken.</p>';
   if(oauth)html+='<p>Bij nieuwe clientgegevens of andere rechten kies je Verbinden. Alleen opslaan behoudt bestaande toestemming.</p>';
   html+='<div class="actions"><button class="primary" value="save">Opslaan</button>'+(oauth?'<button value="connect" class="soft">Verbinden</button>':'<button value="verify" class="soft">Opslaan en testen</button>')+btn('test:'+k,'Test opgeslagen gegevens','ghost')+'</div><p id="result"></p></form>';
   show(names[k]||'Google',html);
@@ -270,7 +270,7 @@ document.addEventListener('submit',async ev=>{
         else if(v!==undefined)values[field]=v.trim();
       }
       if(name==='home'){inventoryData=null;if(page==='house')page='link';}
-      const result=await api('/ui/source',{name,values,connect:submit?.value==='connect',calendar:fd.has('calendar'),titles:fd.has('titles'),write:fd.has('write'),gmail:fd.has('gmail'),ids:obj.ids?.split(',').map(s=>s.trim())});
+      const result=await api('/ui/source',{name,values,connect:submit?.value==='connect',calendar:fd.has('calendar'),titles:fd.has('titles'),write:fd.has('write'),edit:fd.has('edit'),gmail:fd.has('gmail'),ids:obj.ids?.split(',').map(s=>s.trim())});
       if(submit?.value==='verify'){
         await source(name);
         await action('test:'+name);

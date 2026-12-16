@@ -11,6 +11,7 @@ import {achievements} from './achievements.js';
 import {backups,daily as backup} from './backup.js';
 import {weekplans} from './week.js';
 import {recaps} from './recap.js';
+import {ownAgenda} from './own.js';
 
 export {check,day,local,monday,version};
 export function config(path) {
@@ -44,7 +45,13 @@ export function open(file,settings) {
       (SELECT max(seq) FROM log GROUP BY day,routine);`);
   const all=(sql,...params)=>db.prepare(sql).all(...params);
   const storage=tables(db);
-  const context=d=>({...storage.context(d),...manual(d)});
+  const own=ownAgenda(db);
+  // Een eigen afspraak stond niet in je agenda, dus die tijd komt erbij. Je eigen invoer gaat voor.
+  const context=d=>{
+    const mine=manual(d),c={...storage.context(d),...mine},extra=own.busy(d);
+    if(extra&&Number.isInteger(c.busyMinutes)&&mine.busyMinutes===undefined)c.busyMinutes=Math.min(1440,c.busyMinutes+extra);
+    return c;
+  };
   const quests=challenges(db,storage,settings,context);
   const play=seasons(db,{facts,list:quests.list});
   const medals=achievements(db,{facts,list:quests.list,xpBetween:play.xpBetween});
@@ -274,7 +281,7 @@ export function open(file,settings) {
     if(file!==':memory:')try{backup(dirname(file),path=>db.prepare('VACUUM INTO ?').run(path),d);}
     catch(e){console.error('Back-up mislukt:',e.message);}
   }
-  return {manual,storage,outbox:outbox(db,quests.list,{move:weekly.move,drop:(date,routine)=>record({date,routine,action:'undo'})}),plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,weekly,recap,skills:skillList,
+  return {manual,storage,own,outbox:outbox(db,quests.list,{move:weekly.move,drop:(date,routine)=>record({date,routine,action:'undo'})}),plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,weekly,recap,skills:skillList,
     backups:()=>file===':memory:'?[]:backups(dirname(file)),
     original:d=>JSON.parse(db.prepare('SELECT data FROM plans WHERE week=?').get(monday(day(d)))?.data??'null'),
     history:d=>all('SELECT * FROM log WHERE day=? ORDER BY seq',day(d)),close:()=>db.close()};

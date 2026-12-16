@@ -1,4 +1,4 @@
-# Atlas Seasons · 0.10.0
+# Atlas Seasons · 0.11.0
 
 Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
@@ -32,6 +32,16 @@ Atlas kan wat je inplant ook in je Google Agenda zetten. Kies op Weekplan **Ook 
 
 Inplannen, verplaatsen en weghalen volgt na enkele seconden. Een challenge zonder tijd wordt een hele dag die je beschikbaarheid niet blokkeert. Wat je hebt afgerond blijft staan. Het werkt twee kanten op: verschuif of verwijder je een challenge in Google, dan neemt Atlas dat binnen ongeveer twee minuten over. Verander je hem tegelijk in Atlas, dan wint Atlas. Kan een verschuiving niet, bijvoorbeeld naar gisteren, dan zet Atlas de afspraak terug. Een andere titel of duur in Google neemt Atlas niet over. De eigen agenda telt niet mee voor hoe druk je week is. Is Google onbereikbaar, dan blijft je planning in Atlas werken en probeert Atlas het later opnieuw. Uitzetten laat bestaande afspraken staan; verwijder de agenda zo nodig in Google. De lokale versie gebruikt een aparte agenda **Atlas Seasons (laptop)**.
 
+### Afspraken aanpassen en zelf toevoegen
+
+Tik op een afspraak op Vandaag, Agenda of Weekplan. In een Google-agenda die van jou is wijzig je titel, dag en tijd, of verwijder je de afspraak. Dat werkt nadat je Google opnieuw verbindt met **Mijn eigen afspraken aanpassen** aan. Een terugkerende afspraak wijzig je alleen voor die ene keer. Abonnementen, agenda's van anderen en afspraken met genodigden blijven op slot.
+
+Staat iets niet in je agenda, kies dan **Er komt iets tussen**. Bij een geplande challenge heet die knop **Ik kan dan niet**. Kies een reden, zoals Vergadering of Werk, en een tijd. Atlas zoekt daarna een ander vrij moment in dezelfde week. Bij Te moe of Ziek plant Atlas die dag niets meer. De afspraak blijft standaard alleen in Atlas; met **Zet in** komt hij in je eigen Google-agenda.
+
+### Reistijd
+
+Elke challenge heeft een reistijd (enkele reis) en een tijd voor omkleden na afloop. Krachttraining begint met 15 en 15 minuten; pas dat aan bij Challenges. Atlas stelt alleen momenten voor waar alles in past, toont wanneer je vertrekt en stuurt het seintje op basis van je vertrektijd. Per agenda stel je ook een reistijd in, bij een afspraak of onder Agenda's en abonnementen.
+
 ### Agenda’s en abonnementen
 
 Open Koppelingen → Agenda’s en abonnementen. Je beschikbare Google-agenda’s verschijnen automatisch bij een actieve Google Calendar-koppeling met de juiste rechten. Klik op een agenda om de bezette tijdvakken voor de komende 15 dagen op te vragen. Alleen aangevinkte agenda’s tellen mee. Google-agenda’s kiezen vraagt de extra Google-toestemming calendar.calendarlist.readonly. Verbind zo nodig Google opnieuw met Agenda actief. Agenda’s die je selecteert bepalen samen je bezette tijd. Gmail behoudt zijn eigen keuze.
@@ -57,6 +67,8 @@ Meldingen gaan via de pushdienst van je browser (Apple, Google, Mozilla of Micro
 Draait LED Studio naast Atlas, dan toont je ledpaneel van 8.00 tot 22.00 uur je level, XP en voortgang, en een korte animatie bij een nieuw level of achievement. Live darts gaat altijd voor. Voetbal of een eigen tekst komt na de animatie terug. Een nieuw seizoen of de eerste start geeft geen animatie.
 
 Atlas leest adres en sleutel uit data/led.json: `{"url":"http://led:18746/seasons","key":"minstens 32 tekens"}`. Elke minuut en na elke wijziging stuurt het een POST met `Authorization: Bearer` en JSON: `xp` (level, into, need en today, of null als het paneel leeg hoort te zijn) en `events` (`level`, `medal` of `medals`). Zonder dit bestand gebeurt er niets.
+
+Op Vandaag en bij Instellingen zet je het paneel aan of uit. Dat loopt via de bluetooth van je laptop, dus die moet aanstaan. Zet je het paneel na 22.00 uur aan, dan blijft je stand nog twee uur zichtbaar.
 
 ## Lokaal bekijken
 

@@ -56,13 +56,14 @@ test('ochtend, vlak voor een challenge en vrijdag: elk één keer',async t=>{
   assert.equal(log.length,1);
   const m=text(-1);
   assert.match(m.body,/^09\.00 Stage\n18\.30 Krachttraining: Benen en rug\nTip: /);
-  await a.tick(at('2026-12-16','18:14'));assert.equal(log.length,1);
-  await a.tick(at('2026-12-16','18:15'));await a.tick(at('2026-12-16','18:20'));
+  // Een kwartier reizen: het seintje komt een kwartier voor vertrek.
+  await a.tick(at('2026-12-16','17:59'));assert.equal(log.length,1);
+  await a.tick(at('2026-12-16','18:00'));await a.tick(at('2026-12-16','18:05'));
   assert.equal(log.length,2);
-  assert.deepEqual([text(-1).title,text(-1).body.split('\n')[0],log.at(-1).headers.urgency,log.at(-1).headers.ttl],['Over 15 minuten: Krachttraining','Benen en rug','high','900']);
+  assert.deepEqual([text(-1).title,text(-1).body.split('\n').slice(0,2).join('|').replace(/ · .*/,''),log.at(-1).headers.urgency,log.at(-1).headers.ttl],['Over 15 minuten vertrekken: Krachttraining','Benen en rug|Begint om 18.30','high','900']);
   // Verplaatst: dan hoort er een nieuwe herinnering bij. Afgerond: geen herinnering.
   db.weekly.move({date:'2026-12-16',routine:'gym',at:'20:00'},'2026-12-16');
-  await a.tick(at('2026-12-16','19:50'));assert.equal(log.length,3);
+  await a.tick(at('2026-12-16','19:35'));assert.equal(log.length,3);
   db.record({date:'2026-12-16',routine:'learn',action:'accept',reason:'om 21:00'});
   db.record({date:'2026-12-16',routine:'learn',action:'skip'});
   await a.tick(at('2026-12-16','20:50'));assert.equal(log.length,3);

@@ -85,20 +85,35 @@ submits.alertPrefs=async o=>{
   alertsView();toast('Opgeslagen');
 };
 // Ledpaneel: draait via LED Studio op ZimaOS en de bluetooth van je laptop.
-const ledStatus={ok:'Het paneel doet mee.',uit:'Het paneel staat uit in LED Studio.',laptop:'Het paneel is niet bereikbaar. Staat je laptop aan?',weg:'LED Studio reageert niet.'};
+const ledStatus={ok:'Het paneel staat aan.',uit:'Het paneel staat uit.',laptop:'Het paneel is niet bereikbaar. Staat je laptop aan?',weg:'LED Studio reageert niet.'};
 function ledPanel(){
-  return '<section class="panel narrow"><h3>Ledpaneel</h3><div id="led">'+(demo||localMode?'<p>Draait Atlas op ZimaOS naast LED Studio, dan toont je ledpaneel overdag je level en XP, en een animatie bij een nieuw level of achievement.</p>':'<p>Ledpaneel ophalen…</p>')+'</div></section>';
+  return '<section class="panel narrow"><h3>Ledpaneel</h3><div id="led">'+(localMode?'<p>Draait Atlas op ZimaOS naast LED Studio, dan toont je ledpaneel overdag je level en XP, en een animatie bij een nieuw level of achievement.</p>':'<p>Ledpaneel ophalen…</p>')+'</div></section>';
+}
+// Is de stand onbekend, dan kun je allebei proberen.
+const ledButtons=i=>(i.on===true?'':btn('led-power:on',icon('panel')+'Aanzetten','primary'))+(i.on===false?'':btn('led-power:off','Uitzetten','soft'));
+const ledText=i=>i.on===false&&i.reach===false?'Het paneel staat uit. Zet je laptop aan om het te bedienen.':ledStatus[i.status]||'Verbinden…';
+function ledCard(){
+  const i=state.led;if(!i?.linked)return '';
+  return '<section class="panel ledCard" id="ledCard"><h3>Ledpaneel'+btn('page:gear','Instellen','ghost')+'</h3><p>'+ledText(i)+'</p><div class="actions">'+ledButtons(i)+'</div></section>';
 }
 function ledView(i){
+  if(state)state.led=i;
+  const card=$('#ledCard');if(card)card.outerHTML=ledCard();
   const box=$('#led');if(!box)return;
   box.innerHTML=!i.linked?'<p>Nog niet gekoppeld. De installatie op ZimaOS regelt dat bij de volgende uitrol.</p>':
-    '<p>'+(ledStatus[i.status]||'Verbinden…')+' Darts gaat altijd voor. Voetbal of je eigen tekst komt na een animatie vanzelf terug.</p><form id="ledPrefs">'+toggle('xp','Level en XP tonen van 8.00 tot 22.00',i.xp)+toggle('party','Animatie bij een nieuw level of achievement',i.party)+
+    '<p>'+ledText(i)+'</p><div class="actions">'+ledButtons(i)+'</div><p class="gap">Darts gaat altijd voor. Voetbal of je eigen tekst komt na een animatie vanzelf terug.</p><form id="ledPrefs">'+toggle('xp','Level en XP tonen van 8.00 tot 22.00',i.xp)+toggle('party','Animatie bij een nieuw level of achievement',i.party)+
     '<div class="actions"><button class="soft">Keuzes opslaan</button>'+btn('led-test','Animatie proberen','ghost')+'</div></form>';
 }
 async function ledLoad(){
-  if(demo||localMode)return;
+  if(localMode)return;
   try{ledView(await api('/ui/panel'));}catch(e){const box=$('#led');if(box)box.textContent=e.message;}
 }
+handlers['led-power']=async arg=>{
+  const on=arg==='on';
+  toast(on?'Paneel aanzetten…':'Paneel uitzetten…');
+  try{ledView(await api('/ui/panel-power',{on}));toast(on?'Je ledpaneel staat aan':'Je ledpaneel staat uit');}
+  catch(e){await ledLoad();throw e;}
+};
 handlers['led-test']=async()=>{const i=await api('/ui/panel-test',{});ledView(i);toast(i.status==='ok'?'Kijk naar je paneel':ledStatus[i.status]);};
 submits.ledPrefs=async o=>{ledView(await api('/ui/panel',{xp:'xp'in o,party:'party'in o}));toast('Opgeslagen');};
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(state&&Object.hasOwn(pages,e.data?.page??''))action('page:'+e.data.page).catch(error);});

@@ -2,6 +2,8 @@ import {readFileSync} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import {settings,read,save,authorize,defaults} from './collect/settings.js';
 import {schedule,googleTimes,agendaInfo,editAgenda,googleList,feeds,readFeed} from './collect/agenda.js';
+import {editEvent} from './collect/events.js';
+import {ownSource} from './own.js';
 import {healthOptions,liveHealth,inventory,categories,entityId,originKey,pastDay,selected} from './collect/home.js';
 import {midnight,sensorIds,shift} from './collect/providers.js';
 import {check,local,day} from './store.js';
@@ -9,7 +11,7 @@ import {add,between,monday} from './base.js';
 import {evidence,rewards,season,xpByEffort} from './rules.js';
 import {goalMetrics} from './season.js';
 
-export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
+export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','plan.js','events.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
 const types={html:'text/html',css:'text/css',js:'text/javascript',webmanifest:'application/manifest+json',png:'image/png',woff2:'font/woff2'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
@@ -151,7 +153,7 @@ export function dashboard(store,sync,mode,planning=null,push=null,led=null){
       // Vanaf vrijdag kun je de volgende week klaarzetten. Op maandag en dinsdag staat je terugblik klaar.
       const week=monday(now),ahead=add(week,7),weekday=between(week,now),last=add(week,-7);
       const planNext=weekday>=4&&!store.weekly.get(ahead)?ahead:null,lastXP=weekday<=1?store.play.xpBetween(last,add(week,-1)):0;
-      send({now,daily,days,added,planNext,recap:lastXP?{key:last,xp:lastXP}:null,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status(),planning:planning?.status()??null});return true;
+      send({now,daily,days,added,planNext,recap:lastXP?{key:last,xp:lastXP}:null,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status(),planning:planning?.status()??null,led:led?.info()??null});return true;
     }
     if(route==='GET season'){send(seasonPage(url.searchParams.get('year')||local()[0].slice(0,4)));return true;}
     if(['POST goal','POST goal-step','POST goal-remove','POST bingo','POST capsule'].includes(route)){
@@ -175,6 +177,7 @@ export function dashboard(store,sync,mode,planning=null,push=null,led=null){
       if(route==='GET panel'){send(led.info());return true;}
       if(route==='POST panel'){send(led.edit(b));return true;}
       if(route==='POST panel-test'){send(await led.test());return true;}
+      if(route==='POST panel-power'){send(await led.power(b));return true;}
     }
     if(route==='GET recaps'){send(store.recap.shelf());return true;}
     if(route==='GET recap'){send(store.recap.build(url.searchParams.get('kind')||'',url.searchParams.get('key')||''));return true;}
@@ -196,10 +199,18 @@ export function dashboard(store,sync,mode,planning=null,push=null,led=null){
     if(route==='GET backups'){send({items:store.backups()});return true;}
     if(route==='GET schedule'){
       const d=day(url.searchParams.get('date')||local()[0]);
-      if(mode==='demo'){send(sync.agenda(d));return true;}
-      send(await schedule(settings(),midnight(d),midnight(shift(d,7))));return true;
+      const data=mode==='demo'?sync.agenda(d):await schedule(settings(),midnight(d),midnight(shift(d,7)));
+      send(store.own.join(data,d,shift(d,7)));return true;
     }
-    if(route==='GET agendas'){send({...agendaInfo(settings()),planning:planning?.status()??null});return true;}
+    // Een afspraak wijzigen of toevoegen. Wat alleen in Atlas staat, gaat niet naar Google.
+    if(route==='POST event'){
+      if(b.source===ownSource){send(b.action==='remove'?store.own.remove(b.id):store.own.save({...b,id:b.action==='add'?undefined:String(b.id)}));return true;}
+      const reply=mode==='demo'?sync.edit(b):await editEvent(settings(),b);
+      if(mode!=='demo'&&!sync.status().active)sync.sync(true,['calendar']).catch(()=>{});
+      send(reply);return true;
+    }
+    if(route==='POST trip'){send(store.own.setTrip(b));return true;}
+    if(route==='GET agendas'){send({...agendaInfo(settings()),trips:Object.fromEntries(store.own.trips()),planning:planning?.status()??null});return true;}
     if(route==='GET google-list'){
       try{send({items:await googleList(settings())});}
       catch{check(false,'Verbind Google opnieuw met Agenda ingeschakeld om de lijst te lezen. Bestaande keuzes blijven behouden.',502);}
@@ -257,6 +268,7 @@ export function dashboard(store,sync,mode,planning=null,push=null,led=null){
         if(b.ids)c.calendar=edited('calendar',{ids:b.ids,enabled:b.calendar}).calendar;
         if(typeof b.titles==='boolean')c.calendar.titles=b.titles;
         if(typeof b.write==='boolean')c.calendar.write=b.write;
+        if(typeof b.edit==='boolean')c.calendar.edit=b.edit;
       }
       if(b.connect){
         check(['google','spotify','strava'].includes(b.name),'Geen OAuth-bron');
