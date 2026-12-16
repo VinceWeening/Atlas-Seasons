@@ -23,11 +23,11 @@ function questPage(){
   const present=[...new Set(all.map(r=>r.skill))];
   if(questFilter&&!present.includes(questFilter))questFilter='';
   const rows=all.filter(r=>!questFilter||r.skill===questFilter);
-  const group=(title,note,items)=>items.length?'<div class="sectionHead"><h4>'+title+'</h4><small>'+note+'</small></div>'+items.map(questRow).join(''):'';
+  const group=(title,note,items)=>items.length?'<div><div class="sectionHead"><h4>'+title+'</h4><small>'+note+'</small></div>'+items.map(questRow).join('')+'</div>':'';
   const done=items=>onTarget(items)+' van '+items.length+' op doel';
   const daily=rows.filter(r=>r.cadence==='day'),weekly=rows.filter(r=>r.cadence!=='day');
   return '<div class="chips filters">'+btn('quest-filter:','Alle','chip','',pressed(!questFilter))+present.map(s=>btn('quest-filter:'+s,'<i class="dot"></i>'+esc(s),'chip '+skillClass(s),'',pressed(questFilter===s))).join('')+'</div>'+
-    '<section class="panel">'+group('Elke dag',done(daily),daily)+group('Een paar keer per week',done(weekly),weekly)+'</section>'+
+    '<section class="panel questList">'+group('Elke dag',done(daily),daily)+group('Een paar keer per week',done(weekly),weekly)+'</section>'+
     '<p class="notice gap">'+(w.choice?'Je koos '+choiceName[w.choice]+' voor deze week.':(w.knownDays?'Je agenda bevat deze week '+hours(w.busyMinutes)+' aan afspraken. ':'')+{busy:'Daarom liggen je weekdoelen lager.',normal:'Je weekdoelen staan op normaal.',quiet:'Daarom liggen je weekdoelen iets hoger.'}[w.mode])+'</p>'+btn('week-open:',icon('week')+'Weekplan openen','soft weekOpen')+
     (shelf.length?btn('quest-shelf',icon('archive')+(showArchived?'Archief verbergen':shelf.length+' in het archief'),'soft')+(showArchived?'<section class="panel gap">'+shelf.map(questRow).join('')+'</section>':''):'');
 }

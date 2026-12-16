@@ -149,7 +149,8 @@ function dayPanel(){
   const rows=lanes([...timed,...own,...offered].sort((a,b)=>a.from-b.from||b.to-a.to));
   const now=isToday()?minuteOf(Date.now()):null,free=freeSlots().reduce((n,[a,b])=>n+b-a,0);
   const start=Math.min(8,now==null?8:Math.floor(now/60),...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(22,now==null?0:Math.ceil((now+1)/60),...rows.map(r=>Math.ceil(r.to/60)));
-  const y=m=>Math.round((m-start*60)*46/60),time=r=>hm(r.from)+'–'+(r.to===1440?'24.00':hm(r.to));
+  const size=innerWidth<1240?46:Math.max(34,Math.min(72,Math.floor((innerHeight-(demo||localMode?368:336)-(whole.length?52:0))/(stop-start))));
+  const y=m=>Math.round((m-start*60)*size/60),time=r=>hm(r.from)+'–'+(r.to===1440?'24.00':hm(r.to));
   const past=r=>d<state.now||(now!=null&&r.to<=now);
   const block=r=>{
     const height=Math.max(22,y(r.to)-y(r.from)-3),cls='block'+(past(r)?' past':'')+(height<40?' flat':'')+' '+r.tone+(r.mine?' mine'+(r.offer?'':' booked'):' ev');
@@ -157,7 +158,7 @@ function dayPanel(){
     const text='<b>'+esc(r.title)+'</b><time>'+(height<40?hm(r.from):time(r)+(r.offer?' · voorstel':''))+'</time>';
     return tripMarks(r,y)+btn(r.mine?'task:'+r.id:r.act,text,cls,'',css);
   };
-  const grid='<div class="tl" style="height:'+(y(stop*60)+8)+'px">'+Array.from({length:stop-start+1},(_,i)=>'<div class="hour" style="top:'+i*46+'px"><span>'+hm((start+i)*60)+'</span></div>').join('')+
+  const grid='<div class="tl" style="height:'+(y(stop*60)+8)+'px">'+Array.from({length:stop-start+1},(_,i)=>'<div class="hour" style="top:'+i*size+'px"><span>'+hm((start+i)*60)+'</span></div>').join('')+
     rows.map(block).join('')+(now!=null?'<div class="nowLine" style="top:'+y(now)+'px"></div>':'')+'</div>';
   const at=m=>100*Math.max(0,Math.min(1,(m-start*60)/((stop-start)*60)));
   const later=rows.filter(r=>!past(r)||d<state.now),gone=rows.length-later.length;

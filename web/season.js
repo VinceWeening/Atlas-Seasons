@@ -43,7 +43,9 @@ function seasonPage(){
       '<p>'+(c.letters+c.guesses?'In de capsule: '+[c.letters&&c.letters+(c.letters===1?' brief':' brieven'),c.guesses&&c.guesses+(c.guesses===1?' voorspelling':' voorspellingen')].filter(Boolean).join(' en ')+'. Op 31 december lees je alles terug.':c.open?'Deze tijdcapsule is leeg gebleven.':'Schrijf een brief aan jezelf of doe een voorspelling. Je leest die pas op 31 december terug.')+'</p>')+
     (c.open?'':btn('capsule',icon('lock')+'Iets toevoegen','soft'))+'</section>';
   const archive=data.archive.length?'<section class="panel gap"><h3>Seizoenen</h3><div class="cards">'+data.archive.map(a=>btn('season-pick:'+a.year,'<div class="face" style="--rar:'+rankTone[a.rank]+';--b:'+rankTone[a.rank]+'"><span>'+esc(display())+'</span><b>'+a.year+'</b><span>'+esc(a.rank)+'</span></div><span><b>'+esc(a.name)+'</b><sub>Level '+a.level+' · '+num(a.xp)+' XP</sub><sub>'+num(a.completed)+' challenges</sub><sub>'+(a.current?'Huidig seizoen':esc(a.title??''))+'</sub></span>','playerCard')).join('')+'</div></section>':'';
-  return top+hero+chapters+'<div class="grid wide">'+goals+bingo+'</div><div class="trioCards">'+records+capsule+'</div>'+archive;
+  // Een seizoen dat nog moet beginnen heeft geen records. Dan staat de tijdcapsule onder de doelen.
+  return top+(later?'<div class="seasonRow one"><div>'+hero+chapters+'<div class="grid wide"><div class="stack">'+goals+capsule+'</div>'+bingo+'</div></div></div>':
+    '<div class="seasonRow"><div>'+hero+chapters+'<div class="grid wide">'+goals+bingo+'</div></div><div class="trioCards">'+records+capsule+'</div></div>')+archive;
 }
 function goalDetail(id){
   const g=goalById(id);if(!g)return;

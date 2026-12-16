@@ -57,8 +57,7 @@ nav .group{font-size:12px;color:var(--text-3);padding:16px 10px 5px}
 .ring span{display:grid;place-items:center;width:76%;height:76%;border-radius:50%;background:linear-gradient(150deg,#2a3a52,#171d29)}
 .asideend .ring{width:32px;height:32px;font-size:11px}.asideend .ring circle{stroke-width:4}
 main{min-height:100dvh}
-aside+main{margin-left:224px;padding:24px 28px 56px}
-aside+main>*{max-width:1240px;margin-inline:auto}
+aside+main{margin-left:224px;padding:22px 24px 28px}
 main>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
 main>header sub{font-size:13px;margin-top:3px}
 .titleRow{display:flex;align-items:center;gap:10px}
@@ -91,7 +90,6 @@ button.chip{min-height:32px;font-size:13px}button.chip:hover{background:var(--ho
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,320px);gap:16px;align-items:start}
 .columns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;align-items:start}
 .narrow{max-width:660px}
-aside+main>.narrow{margin-inline:0}
 .narrow ol{margin:0;padding-left:20px;display:grid;gap:8px;font-size:14px}#alerts form,#led form{margin:18px 0 12px}#led .actions{margin-top:14px}#alerts .two{margin-bottom:14px}#alerts .line .ghost{min-height:36px}
 .gap,.narrow+.narrow{margin-top:16px}.modulebar{margin-bottom:16px}
 .line{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0;border-top:1px solid var(--line-subtle);font-size:13px}
@@ -358,6 +356,27 @@ main:has(>.fill)>*{flex:none;width:100%;max-width:none}main:has(>.fill)>.fill{fl
 @media(max-width:430px){
  .planEvent{grid-template-columns:100px minmax(0,1fr) 18px}.two:not(.keep){grid-template-columns:1fr}
  .medals{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.medals button{padding:12px 3px;font-size:12px}
+}
+
+/* Pc: elke pagina gebruikt de hele breedte. Hoe breder het scherm, hoe meer er naast elkaar staat. */
+.settings{columns:3 430px;column-gap:16px}.settings>*{max-width:none;break-inside:avoid;margin:0 0 16px}
+.questList>div+div .sectionHead{border-top:1px solid var(--line);margin-top:8px}
+@media(min-width:1400px){
+ .questList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 37px;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat var(--surface)}
+ .questList>div:only-child{grid-column:1/-1}.questList:has(>div:only-child){background:var(--surface)}
+ .questList>div+div .sectionHead{border-top:0;margin-top:-4px}
+ .grid{grid-template-columns:minmax(0,1fr) minmax(320px,24%)}
+ .skillList{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,1.15fr);column-gap:20px}.skillList h3{grid-column:1/-1}.skillList .radar{grid-row:2/span 10;align-self:center;max-width:460px}.skillList .skillRow{grid-column:2}
+ .grid.skillPage{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+}
+@media(min-width:1700px){
+ .home{grid-template-columns:minmax(300px,20%) minmax(0,1fr) minmax(0,38%)}
+ .home .c3{display:block;columns:2;column-gap:16px;margin-bottom:-16px}.home .c3>*{break-inside:avoid;margin-bottom:16px}
+ .columns{grid-template-columns:repeat(auto-fill,minmax(350px,1fr));gap:16px}
+ .seasonRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,25%);gap:16px;align-items:start}.seasonRow.one{grid-template-columns:minmax(0,1fr)}.seasonRow .grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.seasonRow .trioCards{grid-template-columns:minmax(0,1fr);margin-top:0}.bingo button{aspect-ratio:1.6;font-size:12px}.one .bingo button{aspect-ratio:2.1}
+}
+@media(min-width:2300px){
+ .home{grid-template-columns:minmax(0,20%) minmax(0,1fr) minmax(0,46%)}.home .c3{columns:3}
 }
 
 /* Weekplan */

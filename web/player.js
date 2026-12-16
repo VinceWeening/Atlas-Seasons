@@ -18,7 +18,7 @@ function skillsPage(){
   const detail='<section class="panel '+skillClass(s.name)+'"><div class="skillHead">'+tile(s.name)+'<div><h2>'+esc(s.name)+'</h2><sub>'+esc(s.about)+(s.title?' · titel '+esc(s.title):'')+'</sub>'+meter(s.into,s.need,'XP naar het volgende level')+'<sub class="mono">'+num(s.into)+' / '+num(s.need)+' XP naar level '+(s.level+1)+'</sub></div><div><div class="spark8" role="img" aria-label="XP per week, laatste acht weken">'+s.weeks.map(v=>'<i style="height:'+Math.max(5,100*v/top)+'%" title="'+num(v)+' XP"></i>').join('')+'</div><sub>XP per week, 8 weken</sub></div></div>'+
     '<div class="trio"><div><b>'+s.level+'</b>Level</div><div><b>'+num(s.xp)+'</b>Totaal XP</div><div><b>+'+num(s.season)+'</b>Dit seizoen</div></div></section>'+
     '<section class="panel"><h3>Draagt bij aan '+esc(s.name)+btn('quest-edit:new',icon('plus')+'Challenge','ghost')+'</h3>'+(quests.map(r=>btn('task:'+r.id,'<span>'+esc(r.label)+'<sub>'+r.count+' van '+r.target+' deze week</sub></span><span class="xp">+'+r.xp+' XP</span>','haRow')).join('')||'<p>Nog geen challenge voor deze skill.</p>')+goals.map(goalRow).join('')+'</section>';
-  return '<div class="grid flip"><section class="panel"><h3>Alle skills<small>'+items.filter(x=>x.xp).length+' van '+items.length+' gestart</small></h3>'+radar(items)+order.map(x=>btn('skill:'+x.name,'<i class="tile">'+icon(skillIcons[x.name]||'spark')+'</i><b>'+esc(x.name)+'</b><span class="mono">lv '+x.level+'</span>'+meter(x.into,x.need,x.name),'skillRow '+skillClass(x.name),'',pressed(x===s))).join('')+'</section><div class="stack" id="skillDetail">'+detail+'</div></div>';
+  return '<div class="grid flip skillPage"><section class="panel skillList"><h3>Alle skills<small>'+items.filter(x=>x.xp).length+' van '+items.length+' gestart</small></h3>'+radar(items)+order.map(x=>btn('skill:'+x.name,'<i class="tile">'+icon(skillIcons[x.name]||'spark')+'</i><b>'+esc(x.name)+'</b><span class="mono">lv '+x.level+'</span>'+meter(x.into,x.need,x.name),'skillRow '+skillClass(x.name),'',pressed(x===s))).join('')+'</section><div class="stack" id="skillDetail">'+detail+'</div></div>';
 }
 
 function medalInfo(a){
@@ -87,11 +87,11 @@ function profilePage(){
     '<section class="panel"><div class="menuList">'+item('skills','skills','Tien skills met een eigen level')+item('medals','trophy',g.won+' van '+g.total+' verzameld')+item('planner','calendar','Je week in één overzicht')+item('week','week','Modus, doelen en voorstellen')+item('recap','play','Je week, maand en seizoen terugkijken')+item('link','link',active+' actief'+(errors?' · '+errors+' controleren':''))+item('gear','gear','Naam, beweging en back-ups')+'</div></section></div>';
 }
 function prefsPage(){
-  return '<form class="panel narrow" id="prefs"><h3>Weergave</h3><p>Deze voorkeuren gelden voor dit apparaat.</p><label>Weergavenaam<input name="name" maxlength="28" required autocomplete="off" value="'+esc(display())+'"></label>'+
+  return '<div class="settings"><form class="panel narrow" id="prefs"><h3>Weergave</h3><p>Deze voorkeuren gelden voor dit apparaat.</p><label>Weergavenaam<input name="name" maxlength="28" required autocomplete="off" value="'+esc(display())+'"></label>'+
     '<fieldset><legend>Beweging bij een nieuw achievement</legend>'+picks('motion',[['full','Volledig'],['calm','Rustig'],['still','Uit']],motion())+'</fieldset><div class="actions"><button class="primary">Opslaan</button>'+(demo||state.game.latest.length?btn('replay','Voorbeeld bekijken','ghost'):'')+'</div></form>'+
     alertsPanel()+ledPanel()+
     '<section class="panel narrow"><h3>Back-ups</h3><div id="backups">'+(demo?'<p>De demo bewaart niets.</p>':'<p>Back-ups ophalen…</p>')+'</div></section>'+
-    (demo?'':'<section class="panel narrow"><h3>Account<small>Atlas '+esc(state.daily.version)+'</small></h3><div class="actions">'+btn('page:link','Koppelingen','soft')+btn('logout','Afmelden','ghost')+'</div></section>');
+    (demo?'':'<section class="panel narrow"><h3>Account<small>Atlas '+esc(state.daily.version)+'</small></h3><div class="actions">'+btn('page:link','Koppelingen','soft')+btn('logout','Afmelden','ghost')+'</div></section>')+'</div>';
 }
 async function backupLoad(){
   const target=$('#backups');if(demo||!target)return;

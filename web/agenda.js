@@ -186,7 +186,8 @@ let fitAsked=0;
 addEventListener('resize',()=>{
   clearTimeout(fitAsked);
   fitAsked=setTimeout(()=>{
-    if(!state||drag?.on||!['planner','week'].includes(page))return;
+    if(!state||drag?.on||!['home','planner','week'].includes(page))return;
+    if(page==='home')return phone()?null:render(false);
     const fills=Boolean(document.querySelector('main>.fill'));
     if(page==='planner'&&fills===(plannerView()==='week'||!phone()))plannerDraw();else render(false);
   },80);
