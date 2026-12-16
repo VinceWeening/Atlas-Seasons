@@ -3,20 +3,22 @@ import {dashboard,files} from './dashboard.js';
 import {applyRestore} from './backup.js';
 import {collector} from './collect/sync.js';
 import {planner} from './collect/planning.js';
+import {alerts} from './alerts.js';
+import {panel} from './panel.js';
 import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {open,config,check,local,day,version} from './store.js';
 
-export function api(store,key,sync=collector(store.storage),mode='standard',planning=null) {
-  const ui=dashboard(store,sync,mode,planning);
+export function api(store,key,sync=collector(store.storage),mode='standard',planning=null,push=null,led=null) {
+  const ui=dashboard(store,sync,mode,planning,push,led);
   const expected=Buffer.from('Bearer '+key);
   const server=http.createServer(async(req,res)=>{
     res.setHeader('content-type','application/json; charset=utf-8');
     res.setHeader('cache-control','no-store');
     // Elke wijziging kan je planning raken. De planner verstuurt alleen verschillen.
-    if(req.method==='POST')res.once('finish',()=>planning?.soon());
+    if(req.method==='POST')res.once('finish',()=>{planning?.soon();led?.soon();});
     function send(data,status=200) {res.writeHead(status); res.end(JSON.stringify(data));}
     try {
       const url=new URL(req.url,'http://localhost');
@@ -24,7 +26,7 @@ export function api(store,key,sync=collector(store.storage),mode='standard',plan
       if(req.method==='GET' && path==='/health') return send({ok:true,service:'atlas-seasons'});
       if(mode==='demo'){
         const allowed=req.method==='GET'?[...files.keys(),...['overview','schedule','season','medals','skills','challenges','series','backups','week-plan','recaps','recap'].map(r=>'/ui/'+r)]:
-          ['/v1/context','/v1/checkin',...['goal','goal-step','goal-remove','bingo','capsule','seen','challenge','challenge-archive','week-plan'].map(r=>'/ui/'+r)];
+          ['/v1/context','/v1/checkin',...['goal','goal-step','goal-remove','bingo','capsule','seen','challenge','challenge-archive','week-plan','moment'].map(r=>'/ui/'+r)];
         check(allowed.includes(path),'Deze functie is uitgeschakeld in de demo',403);
       }
       if(await ui.handle(req,res,path,url,send))return;
@@ -91,8 +93,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   const store=open(dir+'/seasons.sqlite',settings);
   const sync=collector(store.storage);
   const planning=planner(store.outbox,{name:localRun?'Atlas Seasons (laptop)':'Atlas Seasons'});
-  const server=api(store,key,sync,localRun?'local':process.cwd()==='/seasons/app'?'zima':'standard',planning);
-  const collect=()=>{sync.sync().catch(()=>console.error('Syncfout'));planning.sync().catch(()=>console.error('Planningfout'));};
+  const push=alerts(store),led=panel(store);
+  const server=api(store,key,sync,localRun?'local':process.cwd()==='/seasons/app'?'zima':'standard',planning,push,led);
+  const collect=()=>{sync.sync().catch(()=>console.error('Syncfout'));planning.sync().catch(()=>console.error('Planningfout'));push.tick().catch(()=>console.error('Meldingfout'));led.tick().catch(()=>console.error('Paneelfout'));};
   let task;
   const port=Number(process.env.PORT||8791);
   server.once('error',e=>{

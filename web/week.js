@@ -13,7 +13,7 @@ function planWeek(){
 }
 function weekDraft(){
   const week=planWeek();
-  if(draft.week!==week)draft={week,mode:'',goals:{},removed:new Set(),moved:{}};
+  if(draft.week!==week)draft={week,mode:'',goals:{},removed:new Set(),moved:{},notes:{}};
   return draft;
 }
 const weekMode=data=>weekDraft().mode||data.choice||data.proposal.mode;
@@ -54,29 +54,83 @@ function weekBlock(data,p){
   const [h,m]=p.at.split(':').map(Number),from=h*60+m;
   return {mine:true,booked:true,date:p.date,title:r.label,skill:r.skill,from,to:Math.min(1440,from+r.minutes)};
 }
+// Alles van deze week in één lijst: afspraken uit je agenda's, wat je plande en wat Atlas voorstelt.
+// Elke agenda en elke skill heeft een eigen kleur.
+function weekItems(data,schedule,plan){
+  const days=data.days.map(x=>x.date),out=[];
+  schedule.sources.forEach((s,i)=>{
+    for(const e of s.events){
+      const at=span(e),date=at.first<days[0]?days[0]:at.first;
+      if(at.last<days[0]||at.first>days[6])continue;
+      const whole=Boolean(e.allDay),late=at.first<days[0];
+      out.push({kind:'event',date,last:at.last,from:whole?null:late?0:minuteOf(e.start),to:whole?null:at.last>days[6]?1440:minuteOf(e.end)||1440,
+        minutes:whole?0:Math.round((e.end-e.start)/60000),title:e.title||s.name,group:s.name,tone:toneOf(i)});
+    }
+  });
+  const add=(r,x)=>out.push({kind:'task',group:r.skill,tone:skillClass(r.skill),title:r.label,minutes:r.minutes,xp:r.xp,r,last:x.date,to:x.from==null?null:Math.min(1440,x.from+r.minutes),...x,text:x.text||r.task});
+  for(const p of data.planned){
+    const r=data.routines.find(x=>x.id===p.routine);if(!r)continue;
+    const [h,m]=p.at?p.at.split(':').map(Number):[];
+    add(r,{date:p.date,from:p.at?h*60+m:null,state:p.action==='done'?'done':'booked',act:p.action==='done'?'pick:'+p.date:'week-item:'+p.date+'|'+p.routine,text:p.note});
+  }
+  for(const i of plan.list)add(i.r,{date:i.date,from:i.at,state:'offer',act:'week-idea:'+i.key,text:weekDraft().notes[i.key]});
+  const place=x=>x.state==='done'?1441:x.from??-1;
+  return out.sort((a,b)=>a.date.localeCompare(b.date)||place(a)-place(b));
+}
+const weekState={done:'Gedaan',booked:'Gepland',offer:'Voorstel'};
+function todoRow(x,withDay){
+  const ends=x.kind==='event'&&x.last>x.date?' · tot '+date(x.last,{weekday:'short'})+' '+hm(x.to??0):'';
+  const time='<time>'+(withDay?'<b>'+date(x.date,{weekday:'short',day:'numeric'})+'</b>':'')+(x.from==null?(x.kind==='event'?'hele dag':'–'):hm(x.from)+(x.to!=null?'<small>'+(x.to===1440?'24.00':hm(x.to))+'</small>':''))+'</time>';
+  if(x.kind==='event')return '<div class="todo '+x.tone+'">'+time+'<i class="bar"></i><span><b>'+esc(x.title)+'</b><sub>'+(x.title===x.group?'':esc(x.group)+' · ')+(x.minutes?hours(x.minutes):'hele dag')+ends+'</sub></span></div>';
+  return btn(x.act,time+(x.state==='done'?'<i class="tile '+x.tone+'">'+icon('check')+'</i>':tile(x.group))+'<span><b>'+esc(x.title)+'</b><sub>'+esc(x.text)+'</sub><sub class="mono">'+duration(x.minutes)+' · +'+x.xp+' XP</sub></span><small class="state '+x.state+'">'+weekState[x.state]+'</small>','todo task '+x.tone+' '+x.state);
+}
+const weekSort=()=>pref('weeksort')==='tone'?'tone':'day';
+function todoPanel(data,items){
+  const open=items.filter(x=>x.last>=data.now),tasks=open.filter(x=>x.kind==='task'&&x.state!=='done').length;
+  const head='<h3>'+(data.week>data.now?'Wat je te doen hebt':'Wat je nog te doen hebt')+'<small>'+(tasks===1?'1 challenge':tasks+' challenges')+' · '+open.filter(x=>x.kind==='event').length+' afspraken</small></h3>'+choose('week-sort',[['day','Per dag'],['tone','Per kleur']],weekSort());
+  let body;
+  if(weekSort()==='tone'){
+    const groups=new Map();
+    for(const x of open){const k=x.kind+x.group;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
+    const minutes=list=>list.reduce((n,x)=>n+x.minutes,0);
+    body=[...groups.values()].sort((a,b)=>(a[0].kind==='event')-(b[0].kind==='event')||minutes(b)-minutes(a)).map(list=>'<div class="sectionHead '+list[0].tone+'"><h4><i class="dot"></i>'+esc(list[0].group)+'</h4><small>'+list.length+'× · '+hours(minutes(list))+'</small></div>'+list.map(x=>todoRow(x,true)).join('')).join('');
+  }else body=data.days.filter(x=>x.date>=data.now).map(d=>{
+    const rows=open.filter(x=>x.date===d.date||x.kind==='event'&&x.date<d.date&&d.date===data.now&&x.last>=d.date);
+    return '<div class="sectionHead"><h4>'+(d.date===data.now?'Vandaag':cap(date(d.date,{weekday:'long',day:'numeric',month:'long'})))+'</h4><small>'+(d.busy?hours(d.busy)+' aan afspraken':'geen afspraken')+'</small></div>'+(rows.map(x=>todoRow(x)).join('')||'<p class="free">Niets gepland.</p>');
+  }).join('');
+  return '<section class="panel todoPanel">'+head+(body||'<p class="gap">Deze week staat er niets meer open.</p>')+'</section>';
+}
+// De legenda telt per kleur hoeveel uur of hoe vaak iets in je week staat.
+function weekLegend(items){
+  const groups=new Map();
+  for(const x of items){const k=x.kind+x.group,g=groups.get(k)??{...x,n:0,sum:0};g.n++;g.sum+=x.minutes;groups.set(k,g);}
+  return '<div class="legend">'+[...groups.values()].sort((a,b)=>(a.kind==='task')-(b.kind==='task')||b.sum-a.sum).map(g=>'<span class="'+g.tone+'"><i class="'+(g.kind==='task'?'round':'')+'"></i>'+esc(g.group)+'<b>'+(g.kind==='task'?g.n+'×':g.sum?hours(g.sum):g.n+'×')+'</b></span>').join('')+'</div>';
+}
 function weekCalendar(data,plan){
   const schedule=knownSchedule(data.week);
   if(!schedule)return '<section class="panel"><h3>Kalender</h3><p>'+(weekFailed?esc(weekFailed):'Agenda ophalen…')+'</p></section>';
-  if(!plan.known)return '<section class="panel"><h3>Kalender</h3><p>'+(schedule.sources.length?'Je agenda is nu niet bereikbaar. Je kunt je doelen wel alvast kiezen.':'Koppel je agenda. Dan verdeelt Atlas je challenges over je vrije tijd.')+'</p>'+(demo?'':btn('page:agendas',icon('calendar')+'Agenda’s beheren','soft'))+'</section>';
+  if(!plan.known)return '<section class="panel"><h3>Kalender</h3><p>'+(schedule.sources.length?'Je agenda is nu niet bereikbaar. Je kunt je doelen wel alvast kiezen.':'Koppel je agenda. Dan verdeelt Atlas je challenges over je vrije tijd.')+'</p>'+(demo?'':btn('page:agendas',icon('calendar')+'Agenda’s beheren','soft'))+'</section>'+todoPanel(data,weekItems(data,schedule,plan));
+  const items=weekItems(data,schedule,plan),tasks=items.filter(x=>x.kind==='task'&&x.from!=null&&x.state!=='done');
   const all=data.days.map(x=>{
-    const events=eventsOf(schedule,x.date);
-    const own=data.planned.filter(p=>p.date===x.date&&p.action==='accept').map(p=>weekBlock(data,p)).filter(Boolean);
-    const offers=plan.list.filter(i=>i.date===x.date).map(i=>({mine:true,key:i.key,title:i.r.label,skill:i.r.skill,from:i.at,to:Math.min(1440,i.at+i.r.minutes)}));
-    return {...x,past:x.date<data.now,whole:events.filter(e=>e.allDay),own,offers,rows:lanes([...events.filter(e=>!e.allDay),...own,...offers].sort((a,b)=>a.from-b.from||b.to-a.to))};
+    const events=eventsOf(schedule,x.date),night=e=>e.first<x.date&&e.to<=360;
+    // Wat de hele dag duurt of alleen nog in de nacht doorloopt, staat boven de kalender.
+    const top=events.filter(e=>e.allDay||night(e)).map(e=>'<i class="'+e.tone+'" title="'+esc(e.title)+'">'+(e.allDay?'':'tot '+hm(e.to)+' ')+esc(e.title)+'</i>');
+    return {...x,past:x.date<data.now,top,rows:lanes([...events.filter(e=>!e.allDay&&!night(e)),...tasks.filter(t=>t.date===x.date)].sort((a,b)=>a.from-b.from||b.to-a.to))};
   });
-  const rows=all.flatMap(x=>x.rows),start=Math.min(8,...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(22,...rows.map(r=>Math.ceil(r.to/60))),size=36;
+  const rows=all.flatMap(x=>x.rows),start=Math.min(8,...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(22,...rows.map(r=>Math.ceil(r.to/60))),size=36,top=Math.min(2,Math.max(...all.map(x=>x.top.length)));
   const y=m=>Math.round((m-start*60)*size/60);
-  const block=(r,d)=>{
-    const height=Math.max(20,y(r.to)-y(r.from)-2),css='style="top:'+y(r.from)+'px;height:'+height+'px;left:'+100*r.lane/r.lanes+'%;width:calc('+100/r.lanes+'% - 2px)" title="'+esc(r.title)+' · '+hm(r.from)+'–'+hm(r.to)+(r.booked?' · gepland':'')+'"';
-    const text='<b>'+esc(r.title)+'</b>'+(height>=40?'<time>'+hm(r.from)+'</time>':'');
-    return r.key?btn('week-idea:'+r.key,text,'block mine'+(height<40?' flat':''),'',css):r.booked?btn('pick:'+d,text,'block booked'+(height<40?' flat':''),'',css):'<div class="block'+(height<40?' flat':'')+'" '+css+'>'+text+'</div>';
+  const block=r=>{
+    const height=Math.max(20,y(r.to)-y(r.from)-2),css='style="top:'+y(r.from)+'px;height:'+height+'px;left:'+100*r.lane/r.lanes+'%;width:calc('+100/r.lanes+'% - 2px)" title="'+esc(r.title)+' · '+hm(r.from)+'–'+hm(r.to)+(r.state?' · '+weekState[r.state].toLowerCase()+' · '+esc(r.text):r.title===r.name?'':' · '+esc(r.name))+'"';
+    const text='<b>'+esc(r.title)+'</b>'+(height>=40?'<time>'+hm(r.from)+(height>=56?'–'+(r.to===1440?'24.00':hm(r.to)):'')+'</time>':'')+(height>=76&&!r.state&&r.title!==r.name?'<sub>'+esc(r.name)+'</sub>':'');
+    const cls='block '+r.tone+(height<40?' flat':'')+(r.lanes>1?' narrow':'');
+    return r.state?btn(r.act,text,cls+' mine '+r.state,'',css):'<div class="'+cls+' ev" '+css+'>'+text+'</div>';
   };
-  const grid='<div class="weekGrid" style="--rows:'+(stop-start)+';--size:'+size+'px"><div class="hours">'+Array.from({length:stop-start+1},(_,i)=>'<span style="top:'+i*size+'px">'+hm((start+i)*60)+'</span>').join('')+'</div>'+
-    all.map(x=>'<div class="col'+(x.past?' past':'')+(x.date===data.now?' today':'')+'"><header>'+date(x.date,{weekday:'short'})+' <b>'+Number(x.date.slice(8))+'</b><sub>'+(x.whole.length?esc(x.whole[0].title):x.busy?hours(x.busy):'vrij')+'</sub></header><div class="cells">'+x.rows.map(r=>block(r,x.date)).join('')+'</div></div>').join('')+'</div>';
-  const row=(r,d)=>btn(r.key?'week-idea:'+r.key:'pick:'+d,'<time>'+hm(r.from)+'</time>'+tile(r.skill)+'<span><b>'+esc(r.title)+'</b><sub>'+(r.key?'Voorstel van Atlas':'Staat op je planning')+' · '+duration(r.to-r.from)+'</sub></span>'+icon('right'),'weekRow'+(r.key?' offer':''));
-  const list='<div class="weekList">'+all.filter(x=>!x.past).map(x=>'<div class="sectionHead"><h4>'+cap(date(x.date,{weekday:'long',day:'numeric',month:'long'}))+'</h4><small>'+(x.busy?hours(x.busy)+' gepland':'vrij')+'</small></div>'+[...x.own,...x.offers].sort((a,b)=>a.from-b.from).map(r=>row(r,x.date)).join('')).join('')+'</div>';
-  return '<section class="panel weekCal"><h3>Kalender<span class="legendRow"><small><i class="key"></i>Agenda</small><small><i class="key mine"></i>Voorstel</small></span></h3>'+grid+list+
-    (plan.short?'<p class="gap">'+(plan.short===1?'Eén challenge past':plan.short+' challenges passen')+' niet in je vrije tijd. Kies een lichtere modus of plan die zelf op Vandaag.</p>':'')+'</section>';
+  const grid='<div class="weekGrid" style="--rows:'+(stop-start)+';--size:'+size+'px;--top:'+top+'"><div class="hours">'+Array.from({length:stop-start+1},(_,i)=>'<span style="top:'+i*size+'px">'+hm((start+i)*60)+'</span>').join('')+'</div>'+
+    all.map(x=>'<div class="col'+(x.past?' past':'')+(x.date===data.now?' today':'')+'"><header>'+date(x.date,{weekday:'short'})+' <b>'+Number(x.date.slice(8))+'</b><sub>'+(x.busy?hours(x.busy):'vrij')+'</sub></header><div class="top">'+(x.top.length>2?x.top[0]+'<i>+'+(x.top.length-1)+' andere</i>':x.top.join(''))+'</div><div class="cells">'+x.rows.map(block).join('')+'</div></div>').join('')+'</div>';
+  const blind=schedule.sources.filter(s=>s.blind&&s.events.length).length;
+  const hint=blind&&!demo?'<div class="hint"><p>Google geeft van '+(blind===1?'één agenda':blind+' agenda’s')+' alleen bezette tijden door. Daarom zie je de naam van de agenda in plaats van de afspraak.</p>'+btn('planning-on',icon('calendar')+'Afspraaktitels tonen','soft')+'</div>':'';
+  return '<section class="panel weekCal"><h3>Je week in kleur<span class="legendRow"><small><i class="key mine"></i>Voorstel</small><small><i class="key booked"></i>Gepland</small></span></h3>'+weekLegend(items)+hint+grid+
+    (plan.short?'<p class="gap">'+(plan.short===1?'Eén challenge past':plan.short+' challenges passen')+' niet in je vrije tijd. Kies een lichtere modus of plan die zelf op Vandaag.</p>':'')+'</section>'+todoPanel(data,items);
 }
 function weekPage(){
   const week=planWeek(),now=mondayOf(state.now),data=pageData.week;
@@ -104,10 +158,23 @@ async function weekLoad(){
 function weekIdea(key){
   const data=pageData.week,i=weekIdeas(data).list.find(x=>x.key===key);if(!i)return;
   const days=data.days.map(x=>x.date).filter(d=>d>=data.now);
-  show(i.r.label,'<p>'+(i.slot?'Je bent '+date(i.date,{weekday:'long'})+' vrij van '+hm(i.slot[0])+' tot '+hm(i.slot[1])+'. Atlas verdeelt deze challenge over je week, zodat je genoeg rust ertussen hebt.':'Je hebt dit moment zelf gekozen.')+'</p>'+
+  show(i.r.label,'<p><b>'+esc(i.r.task)+'</b></p><p>'+(i.slot?'Je bent '+date(i.date,{weekday:'long'})+' vrij van '+hm(i.slot[0])+' tot '+hm(i.slot[1])+'. Atlas verdeelt deze challenge over je week, zodat je genoeg rust ertussen hebt.':'Je hebt dit moment zelf gekozen.')+'</p>'+
     line('Wanneer',cap(date(i.date,{weekday:'long',day:'numeric',month:'long'}))+', '+hm(i.at)+'–'+hm(i.at+i.r.minutes))+line('Beloning','+'+i.r.xp+' XP '+i.r.skill)+
-    '<form id="week-move" data-key="'+esc(key)+'"><div class="two keep gap"><label>Dag<select name="date">'+days.map(d=>'<option value="'+d+'" '+(d===i.date?'selected':'')+'>'+cap(date(d,{weekday:'long'}))+'</option>').join('')+'</select></label><label>Tijd<input type="time" name="at" required value="'+hm(i.at).replace('.',':')+'"></label></div>'+
-    '<div class="actions"><button class="soft">Verplaatsen</button>'+btn('week-drop:'+key,'Weghalen','danger')+'</div></form>');
+    '<form id="week-move" data-key="'+esc(key)+'"><div class="two keep gap"><label>Dag<select name="date">'+days.map(d=>'<option value="'+d+'" '+(d===i.date?'selected':'')+'>'+cap(date(d,{weekday:'long'}))+'</option>').join('')+'</select></label><label>Tijd<input type="time" name="at" required value="'+hm(i.at).replace('.',':')+'"></label></div>'+noteField(draft.notes[key],i.r)+
+    '<div class="actions"><button class="soft">Voorstel aanpassen</button>'+btn('week-drop:'+key,'Weghalen','danger')+'</div></form>');
+}
+// Een challenge die al op je planning staat: verplaatsen, beschrijven, afronden of weghalen.
+function weekItem(arg){
+  const [d,id]=arg.split('|'),data=pageData.week,p=data.planned.find(x=>x.date===d&&x.routine===id),r=data.routines.find(x=>x.id===id);if(!p||!r)return;
+  const days=data.days.map(x=>x.date).filter(x=>x>=data.now||x===d);
+  show(r.label,'<p><b>'+esc(p.note||r.task)+'</b></p>'+line('Duur',duration(r.minutes))+line('Beloning','+'+r.xp+' XP '+r.skill)+
+    '<form id="week-item" data-day="'+d+'" data-id="'+esc(id)+'"><div class="two keep gap"><label>Dag<select name="to">'+days.map(x=>'<option value="'+x+'" '+(x===d?'selected':'')+'>'+cap(date(x,{weekday:'long',day:'numeric',month:'short'}))+'</option>').join('')+'</select></label><label>Tijd (leeg mag)<input type="time" name="at" value="'+(p.at??'')+'"></label></div>'+noteField(p.note,r)+
+    '<div class="actions"><button class="primary">Opslaan</button>'+(d<=data.now?btn('week-done:'+arg,'Voltooid','soft'):'')+btn('week-off:'+arg,'Van planning halen','danger')+'</div></form>');
+}
+async function weekChoice(arg,action,message){
+  const [date,routine]=arg.split('|');
+  await api('/v1/checkin',{date,routine,action});
+  modal.close();await load();toast(message);
 }
 async function weekSave(body,message){
   const week=planWeek();
@@ -128,17 +195,24 @@ Object.assign(handlers,{
     goals[id]=Math.max(0,Math.min(7,goals[id]+Number(step)));
     Object.assign(weekDraft(),{mode:'custom',goals});render(false);
   },
-  'week-idea':weekIdea,
+  'week-idea':weekIdea,'week-item':weekItem,
+  'week-sort'(v){set('weeksort',v);render(false);},
+  'week-done'(arg){return weekChoice(arg,'done','Voltooid');},
+  'week-off'(arg){return weekChoice(arg,'undo','Van je planning gehaald');},
   'week-drop'(key){weekDraft().removed.add(key);modal.close();render(false);toast('Voorstel weggehaald','week-undrop:'+key,'Terugzetten');},
   'week-undrop'(key){weekDraft().removed.delete(key);render(false);toast('Voorstel staat er weer');},
   'week-accept'(){
     const data=pageData.week,mode=weekMode(data);
     return weekSave({mode,goals:mode==='custom'?Object.fromEntries(data.routines.map(r=>[r.id,weekTarget(data,r)])):undefined,
-      items:weekIdeas(data).list.map(i=>({date:i.date,routine:i.r.id,at:hm(i.at).replace('.',':')}))},'Week '+weekNumber(data.week)+' staat klaar');
+      items:weekIdeas(data).list.map(i=>({date:i.date,routine:i.r.id,at:hm(i.at).replace('.',':'),...(weekDraft().notes[i.key]?{note:weekDraft().notes[i.key]}:{})}))},'Week '+weekNumber(data.week)+' staat klaar');
   },
   'week-auto'(){return weekSave({mode:null},'Je doelen volgen weer je agenda');}
 });
 submits['week-move']=(b,f)=>{
   const [h,m]=b.at.split(':').map(Number);
-  weekDraft().moved[f.dataset.key]={date:b.date,at:h*60+m};modal.close();render(false);
+  weekDraft().moved[f.dataset.key]={date:b.date,at:h*60+m};draft.notes[f.dataset.key]=b.note.trim();modal.close();render(false);
+};
+submits['week-item']=async(b,f)=>{
+  await api('/ui/moment',{date:f.dataset.day,routine:f.dataset.id,to:b.to,at:b.at||null,note:b.note});
+  modal.close();await load();toast('Opgeslagen'+inGoogle());
 };

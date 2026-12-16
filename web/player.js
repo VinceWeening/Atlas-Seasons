@@ -89,6 +89,7 @@ function profilePage(){
 function prefsPage(){
   return '<form class="panel narrow" id="prefs"><h3>Weergave</h3><p>Deze voorkeuren gelden voor dit apparaat.</p><label>Weergavenaam<input name="name" maxlength="28" required autocomplete="off" value="'+esc(display())+'"></label>'+
     '<fieldset><legend>Beweging bij een nieuw achievement</legend>'+picks('motion',[['full','Volledig'],['calm','Rustig'],['still','Uit']],motion())+'</fieldset><div class="actions"><button class="primary">Opslaan</button>'+(demo||state.game.latest.length?btn('replay','Voorbeeld bekijken','ghost'):'')+'</div></form>'+
+    alertsPanel()+ledPanel()+
     '<section class="panel narrow"><h3>Back-ups</h3><div id="backups">'+(demo?'<p>De demo bewaart niets.</p>':'<p>Back-ups ophalen…</p>')+'</div></section>'+
     (demo?'':'<section class="panel narrow"><h3>Account<small>Atlas '+esc(state.daily.version)+'</small></h3><div class="actions">'+btn('page:link','Koppelingen','soft')+btn('logout','Afmelden','ghost')+'</div></section>');
 }

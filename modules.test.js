@@ -214,7 +214,7 @@ test('Week calendar preserves Google busy times when titles denied and isolates 
     return [{title:'Wedstrijd'}];
   });
   assert.equal(result.sources[0].name,'Thuis');
-  assert.equal(result.sources[0].events[0].title,'Bezet');
+  assert.deepEqual([result.sources[0].events[0].title,result.sources[0].blind,result.sources[1].blind],['',true,false]);
   assert.equal(result.sources[1].events[0].title,'Wedstrijd');
   assert.equal(result.warnings.length,2);
   assert.ok(!JSON.stringify(result).includes('hidden'));

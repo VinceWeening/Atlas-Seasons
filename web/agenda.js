@@ -9,7 +9,7 @@ function planningState(p){
 }
 Object.assign(handlers,{async 'planning-on'(){
   await source('google');
-  for(const name of ['calendar','write'])modal.querySelector('[name='+name+']').checked=true;
+  for(const name of ['calendar','titles','write'])modal.querySelector('[name='+name+']').checked=true;
 }});
 function agendaPage(){
   return '<div class="switches modulebar">'+btn('page:planner',icon('calendar')+' Naar agenda','soft')+btn('page:link','Koppelingen','soft')+btn('cal-add',icon('plus')+' Abonnement','primary')+'</div><div id="agendaList">Agenda’s ophalen…</div>';
@@ -82,6 +82,8 @@ async function agendaSave(body){
 const isoDay=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'});
 const clock=t=>new Date(t).toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit'}).replace(':','.');
 const span=e=>({first:e.dayStart||isoDay(e.start),last:e.dayEnd?dayadd(e.dayEnd,-1):isoDay(Math.max(e.start,e.end-1))});
+// Elke agenda houdt overal dezelfde kleur.
+const toneOf=i=>'tone'+i%8;
 let plannerData,plannerSelected='';
 function plannerPage(){
   plannerData=null;plannerSelected='';
@@ -119,14 +121,14 @@ function plannerDay(day){
   const source=$('#planSource').value;
   const byDay=days.map(d=>rows.filter(r=>(source===''||String(r.index)===source)&&r.first<=d&&r.last>=d));
   $('#planDays').innerHTML=days.map((d,i)=>btn('planner-day:'+d,date(d,{weekday:'short'})+'<b>'+Number(d.slice(8))+'</b><i>'+
-    [...new Set(byDay[i].map(e=>e.index))].slice(0,4).map(n=>'<em class="dot tone'+n%5+'"></em>').join('')+'</i>',
+    [...new Set(byDay[i].map(e=>e.index))].slice(0,4).map(n=>'<em class="dot '+toneOf(n)+'"></em>').join('')+'</i>',
     d===plannerSelected?'chosen':d===state.now?'today':'',date(d,{weekday:'long',day:'numeric',month:'long'})+' · '+byDay[i].length)).join('');
   $('#planRows').innerHTML=days.map((d,i)=>{
     if(plannerSelected&&plannerSelected!==d||!plannerSelected&&!byDay[i].length)return '';
     return '<div class="planDay"><h3>'+(d===state.now?'Vandaag · ':'')+date(d,{weekday:'long',day:'numeric',month:'long'})+'</h3>'+
       byDay[i].map(e=>{
         const s=sources[e.index],when=e.allDay?'Hele dag':(d>e.first?'00.00':clock(e.start))+' – '+(d<e.last?'24.00':clock(e.end));
-        return '<article class="planEvent tone'+e.index%5+'"><time>'+when+'</time><div><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Alleen bekijken')+(e.free?' · Vrij':'')+'</sub></div></article>';
+        return '<article class="planEvent '+toneOf(e.index)+'"><time>'+when+'</time><div><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Alleen bekijken')+(e.free?' · Vrij':'')+'</sub></div></article>';
       }).join('')+(byDay[i].length?'':'<p>Geen afspraken gevonden voor deze dag.</p>')+'</div>';
   }).join('')||'<p>'+(sources.some(s=>s.failed)?'Agenda deels onbereikbaar. Controleer de meldingen hieronder.':'Geen afspraken gevonden voor deze week.')+'</p>';
 }
@@ -137,7 +139,10 @@ function clearSchedule(){weekRequest=null;weekSeen=null;plannerData=null;}
 function getSchedule(monday){
   if(weekRequest?.week===monday&&weekRequest.expires>Date.now())return weekRequest.result;
   const entry={week:monday,expires:Date.now()+120000};
-  entry.result=api('/ui/schedule?date='+monday).then(data=>{weekSeen={week:monday,data};return data;},e=>{
+  entry.result=api('/ui/schedule?date='+monday).then(data=>{
+    for(const s of data.sources)if(/\S@\S/.test(s.name))s.name='Persoonlijk';
+    weekSeen={week:monday,data};return data;
+  },e=>{
     if(weekRequest===entry)weekRequest=null;
     throw e;
   });

@@ -28,9 +28,9 @@ export function preview(){
   const rules=config('routines.json');
   const db=open(':memory:',()=>rules);
   const today=local()[0],year=today.slice(0,4);
-  const walk=db.quests.save({label:'10.000 stappen',skill:'Endurance',effort:1,cadence:'day',minutes:60,metric:'steps',min:10000},add(today,-34));
-  const read=db.quests.save({label:'20 minuten lezen',skill:'Knowledge',effort:1,cadence:'day',minutes:20},add(today,-34));
-  const friends=db.quests.save({label:'Iets doen met vrienden',skill:'Social',effort:2,cadence:'week',times:1,minutes:120},add(today,-34));
+  const walk=db.quests.save({label:'10.000 stappen',skill:'Endurance',effort:1,cadence:'day',minutes:60,todo:'Na het eten een rondje door het park',metric:'steps',min:10000},add(today,-34));
+  const read=db.quests.save({label:'20 minuten lezen',skill:'Knowledge',effort:1,cadence:'day',minutes:20,todo:'Twee hoofdstukken uit je boek, telefoon weg'},add(today,-34));
+  const friends=db.quests.save({label:'Iets doen met vrienden',skill:'Social',effort:2,cadence:'week',times:1,minutes:120,todo:'Samen koken of naar de film'},add(today,-34));
   for(let i=-34;i<=13;i++){
     const date=add(today,i),n=i+35,weekday=(new Date(date).getUTCDay()+6)%7;
     db.storage.ingest('calendar',{[date]:{busyMinutes:[300,330,420,480,660,360,120][weekday]}},{});
@@ -59,6 +59,11 @@ export function preview(){
   ])db.play.saveGoal({year:y,label,skill,kind,ref,target,unit});
   const books=db.play.goals(year).find(g=>g.kind==='manual');
   if(year!=='2026'||today>='2026-12-01')db.play.stepGoal(books.id,1);
+  // Twee momenten staan al op de planning, met wat er precies gebeurt.
+  const soon=add(today,1);
+  db.record({date:soon,routine:read.id,action:'accept',reason:'om 21:15'});
+  db.record({date:soon,routine:'learn',action:'accept',reason:'om 08:15'});
+  db.weekly.move({date:soon,routine:'learn',note:'Tien vragen over databases'});
   db.settle(today,{steps:6840});
   // Eén achievement blijft ongezien, zodat je de onthulling kunt bekijken.
   db.seen(db.medals.overview().filter(a=>a.fresh).map(a=>a.id).slice(0,-1));

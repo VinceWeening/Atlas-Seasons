@@ -132,7 +132,7 @@ function render(fetchPage=true){
   if(page==='planner')plannerLoad();
   if(page==='home')dayLoad();
   if(page==='week')weekLoad();
-  if(page==='gear')backupLoad();
+  if(page==='gear'){backupLoad();alertsLoad();ledLoad();}
   if(page==='chart')showNow();
   if(fetchPage)refresh();
 }
@@ -178,7 +178,7 @@ async function source(k){
     html+='</label>';
   }
   if(k==='home'&&o.enabled)html+=btn('page:house','Apparaten en entiteiten','soft');
-  if(k==='google')html+='<p>Atlas zet geplande challenges in een eigen agenda Atlas Seasons en kan je andere afspraken niet wijzigen.</p>';
+  if(k==='google')html+='<p>Atlas zet geplande challenges in een eigen agenda Atlas Seasons. Verschuif of verwijder je er een in Google, dan neemt Atlas dat over. Je andere afspraken kan Atlas niet wijzigen.</p>';
   if(oauth)html+='<p>Bij nieuwe clientgegevens of andere rechten kies je Verbinden. Alleen opslaan behoudt bestaande toestemming.</p>';
   html+='<div class="actions"><button class="primary" value="save">Opslaan</button>'+(oauth?'<button value="connect" class="soft">Verbinden</button>':'<button value="verify" class="soft">Opslaan en testen</button>')+btn('test:'+k,'Test opgeslagen gegevens','ghost')+'</div><p id="result"></p></form>';
   show(names[k]||'Google',html);
@@ -231,11 +231,12 @@ async function goDay(d){
   if(page!=='planner')page='home';
   await load();
 }
+const inGoogle=()=>state.planning?.enabled&&!state.planning.error?' en komt in Google Agenda':'';
 async function choice(id,act,reason=''){
   const before=state.game.level,r=await api('/v1/checkin',{date:state.daily.day,routine:id,action:act,reason});
   modal.close();await load();
   if(act==='done')toast(state.game.level>before?'Level '+state.game.level+' bereikt · +'+r.xp+' XP':'Voltooid · +'+r.xp+' XP','undo:'+id,'Ongedaan maken');
-  else toast({undo:'Weer open',accept:'Staat op je planning'+(state.planning?.enabled&&!state.planning.error?' en komt in Google Agenda':''),defer:'Uitgesteld',skip:'Overgeslagen'}[act]);
+  else toast({undo:'Weer open',accept:'Staat op je planning'+inGoogle(),defer:'Uitgesteld',skip:'Overgeslagen'}[act]);
 }
 function error(e){
   const box=modal.open?modal.querySelector('.warning'):!state?root.querySelector('.warning'):null;
@@ -286,15 +287,19 @@ document.addEventListener('submit',async ev=>{
 });
 modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();celebrate();}});
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
-(async()=>{if(demo||sessionStorage.atlas||await tailscale())await load();else login();})().catch(e=>{login();error(e);});
-// Seasons heeft zelf geen service worker. Op dit adres kan er nog een van een andere app staan,
+// Een melding opent de pagina waar hij over gaat.
+if(location.hash==='#week'){page='week';}
+if(location.hash)history.replaceState(null,'','/');
+(async()=>{if(demo||sessionStorage.atlas||await tailscale())await load();else login();alertsRenew();})().catch(e=>{login();error(e);});
+// Seasons gebruikt alleen meldingen.js. Op dit adres kan er nog een service worker van een andere app staan,
 // die bij een weggevallen verbinding zijn eigen pagina teruggeeft. Ruim die op.
 navigator.serviceWorker?.getRegistrations().then(async all=>{
-  if(!all.length)return;
-  await Promise.all(all.map(r=>r.unregister()));
+  const strange=all.filter(r=>new URL((r.active??r.waiting??r.installing)?.scriptURL??'/',location.origin).pathname!=='/meldingen.js');
+  if(!strange.length)return;
+  await Promise.all(strange.map(r=>r.unregister()));
   for(const k of await caches.keys())await caches.delete(k);
 }).catch(()=>{});
 // Meld een weggevallen verbinding één keer, niet bij elke poging.
 let lost=false;
 const poll=()=>load().then(()=>{lost=false;},e=>{if(!lost||!e.offline)error(e);lost=Boolean(e.offline);});
-setInterval(()=>{if(state&&!document.hidden&&!modal.open&&!$('#unlock').open&&!$('#story').open&&(page==='link'||page==='home'))poll();},30000);
+setInterval(()=>{if(state&&!document.hidden&&!modal.open&&!$('#unlock').open&&!$('#story').open&&['link','home','week'].includes(page))poll();},30000);

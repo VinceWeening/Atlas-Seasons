@@ -1,4 +1,4 @@
-# Atlas Seasons · 0.8.1
+# Atlas Seasons · 0.9.0
 
 Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
@@ -30,7 +30,7 @@ Open Agenda via het hoofdmenu, via je profiel op een telefoon of via **Hele week
 
 Atlas kan wat je inplant ook in je Google Agenda zetten. Kies op Weekplan **Ook in Google Agenda zetten**, laat het vinkje aan en kies **Verbinden**. Atlas maakt dan een eigen agenda **Atlas Seasons** en vraagt alleen de toestemming calendar.app.created. Daarmee kan het uitsluitend agenda’s wijzigen die het zelf heeft gemaakt. Je andere afspraken blijven buiten bereik.
 
-Inplannen, verplaatsen en weghalen volgt na enkele seconden. Een challenge zonder tijd wordt een hele dag die je beschikbaarheid niet blokkeert. Wat je hebt afgerond blijft staan. Het werkt één kant op: verschuif een challenge in Atlas, want een wijziging in Google komt niet terug. De eigen agenda telt niet mee voor hoe druk je week is. Is Google onbereikbaar, dan blijft je planning in Atlas werken en probeert Atlas het later opnieuw. Uitzetten laat bestaande afspraken staan; verwijder de agenda zo nodig in Google. De lokale versie gebruikt een aparte agenda **Atlas Seasons (laptop)**.
+Inplannen, verplaatsen en weghalen volgt na enkele seconden. Een challenge zonder tijd wordt een hele dag die je beschikbaarheid niet blokkeert. Wat je hebt afgerond blijft staan. Het werkt twee kanten op: verschuif of verwijder je een challenge in Google, dan neemt Atlas dat binnen ongeveer twee minuten over. Verander je hem tegelijk in Atlas, dan wint Atlas. Kan een verschuiving niet, bijvoorbeeld naar gisteren, dan zet Atlas de afspraak terug. Een andere titel of duur in Google neemt Atlas niet over. De eigen agenda telt niet mee voor hoe druk je week is. Is Google onbereikbaar, dan blijft je planning in Atlas werken en probeert Atlas het later opnieuw. Uitzetten laat bestaande afspraken staan; verwijder de agenda zo nodig in Google. De lokale versie gebruikt een aparte agenda **Atlas Seasons (laptop)**.
 
 ### Agenda’s en abonnementen
 
@@ -39,6 +39,24 @@ Open Koppelingen → Agenda’s en abonnementen. Je beschikbare Google-agenda’
 Voeg maximaal 12 webcal- of HTTPS-links toe. Alleen HTTPS op de standaardpoort met een publiek bereikbaar IPv4-adres, maximaal 4 MB per kalender. De geheime URL staat in data/sources.json en dus ook in back-ups. Alleen bekijken haalt de kalender op verzoek op. **Meetellen** activeert automatisch verversen met de andere planningsbronnen. Bij een onbereikbare planningsbron mislukt de gecombineerde synchronisatie. Controleer dan de betrokken kalender en schakel meetellen zo nodig uit.
 
 De tijdlijn toont maximaal 50 afspraken per abonnement binnen 15 dagen zonder titels. Dagtellingen combineren overlappende tijdvakken. Vrije afspraken en hele dagen uit abonnementen blokkeren geen tijd. Zwevende tijden gebruiken standaard Europe/Amsterdam. De meegeleverde parser is [ical.js 2.2.1](https://github.com/kewisch/ical.js/tree/v2.2.1), ongewijzigd uit het npm-pakket onder [MPL 2.0](collect/ICAL-LICENSE).
+
+## Meldingen op je telefoon
+
+Kies Instellingen → Meldingen → **Meldingen aanzetten**. Elke soort zet je apart aan of uit:
+
+- **Ochtendbriefing**: je afspraken, je geplande challenges en één tip, op een tijd die je zelf kiest.
+- **Seintje vooraf**: vlak voor een challenge die je met een tijd hebt ingepland, met wat je gaat doen.
+- **Vrijdag**: tussen 17.00 en 22.00 uur, als je de volgende week nog niet hebt gekozen.
+
+Op een iPhone (iOS 16.4 of nieuwer) werken meldingen alleen via het https-adres en vanaf het icoon op je beginscherm. Had je dat icoon al voor versie 0.9, verwijder het dan en zet Atlas er via Safari opnieuw op. Je gegevens staan op de server en blijven bewaard.
+
+Meldingen gaan via de pushdienst van je browser (Apple, Google, Mozilla of Microsoft). De inhoud is versleuteld en alleen je eigen toestel kan hem lezen. De dienst ziet wel dat en wanneer er een melding komt. De sleutel en je toestellen staan in data/push.json. De server moet aan staan en internet hebben. Je telefoon heeft voor het ontvangen geen Tailscale nodig, voor het openen wel.
+
+## Ledpaneel
+
+Draait LED Studio naast Atlas, dan toont je ledpaneel van 8.00 tot 22.00 uur je level, XP en voortgang, en een korte animatie bij een nieuw level of achievement. Live darts gaat altijd voor. Voetbal of een eigen tekst komt na de animatie terug. Een nieuw seizoen of de eerste start geeft geen animatie.
+
+Atlas leest adres en sleutel uit data/led.json: `{"url":"http://led:18746/seasons","key":"minstens 32 tekens"}`. Elke minuut en na elke wijziging stuurt het een POST met `Authorization: Bearer` en JSON: `xp` (level, into, need en today, of null als het paneel leeg hoort te zijn) en `events` (`level`, `medal` of `medals`). Zonder dit bestand gebeurt er niets.
 
 ## Lokaal bekijken
 
@@ -75,8 +93,8 @@ Houd de SSH-sessie open en open op je laptop http://127.0.0.1:8791. Controleer i
 ## In de app
 
 - **Vandaag** toont een advies op basis van regels, je dag als tijdlijn, je challenges, gezondheid, week en jaardoelen. Atlas stelt een vrij moment voor. **Inplannen** zet de challenge op je planning in Atlas en, als je dat aanzet, in je Google Agenda. **Rustig aan** beperkt het advies tot één lichte challenge en is terug te draaien. Check-in corrigeert gemeten waarden. Leegmaken herstelt de bronwaarde.
-- **Challenges** maak je zelf: elke dag of een aantal keer per week, met skill, moeilijkheid en duur. Een weekaantal past zich met één aan bij een drukke of rustige week. Archiveren bewaart je verdiende XP. Een wijziging geldt voor nieuwe voltooiingen.
-- **Weekplan** stelt voor deze of volgende week een modus, weekdoelen en momenten voor. Dat gebeurt met vaste regels op basis van je agenda, slaap en vorige week. Kies Push, Balanced, Recovery, Vacation of Custom, pas aantallen aan en verplaats voorstellen. Pas na **Weekplan accepteren** gelden je keuzes. De XP-regels blijven in elke modus gelijk. **Keuze wissen** herstelt de automatische doelen. Wat al op je planning staat, blijft staan.
+- **Challenges** maak je zelf: elke dag of een aantal keer per week, met skill, moeilijkheid, duur en wat je dan precies doet. Een weekaantal past zich met één aan bij een drukke of rustige week. Archiveren bewaart je verdiende XP. Een wijziging geldt voor nieuwe voltooiingen.
+- **Weekplan** stelt voor deze of volgende week een modus, weekdoelen en momenten voor. Dat gebeurt met vaste regels op basis van je agenda, slaap en vorige week. Kies Push, Balanced, Recovery, Vacation of Custom, pas aantallen aan en verplaats voorstellen. De kalender geeft elke agenda en elke skill een eigen kleur. **Wat je nog te doen hebt** zet alles op een rij, per dag of per kleur. Tik op een geplande challenge om de dag, de tijd of wat je precies gaat doen te wijzigen. Pas na **Weekplan accepteren** gelden je keuzes. De XP-regels blijven in elke modus gelijk. **Keuze wissen** herstelt de automatische doelen. Wat al op je planning staat, blijft staan.
 - **Automatisch afvinken** gebruikt je koppelingen: krachttraining (Hevy of Strava), sport, afstand, stappen, slaap, GitHub, kennisvragen en studietijd. Atlas kijkt 30 dagen terug, maar nooit verder dan de dag waarop je de controle instelde. Dezelfde training in twee apps telt één keer. Draai je iets terug, dan vinkt Atlas die dag niet opnieuw af.
 - **Skills** hebben elk een eigen level dat over alle seizoenen doorloopt.
 - **Achievements** hebben zeven zeldzaamheden. Verborgen achievements zie je pas als je ze haalt, limited editions zijn alleen in hun eigen periode te halen. De beweging bij een nieuw achievement stel je in op Volledig, Rustig of Uit.
@@ -176,7 +194,7 @@ Datum en jaar zijn standaard vandaag en het lokale jaar. Voorbeeldbody {"date":"
 ## Gedrag en beheer
 
 - Week van maandag tot zondag. Vul busyMinutes per dag in met de totale bezette tijd zonder overlap. Vanaf 35 uur is het druk. Voor een rustige week van maximaal 15 uur moeten alle zeven dagen bekend zijn. Anders geldt normaal. De eerste momentopname van volgende week volgt vrijdag vanaf 18.00 uur zolang de service draait. Inhalen kan in het weekend. Bij opstart wordt ook de lopende week vastgelegd.
-- Dagadvies wordt bij opvragen berekend. Eigen energie heeft voorrang, anders tellen Body Battery en slaap mee. Een lage waarde beperkt het aantal suggesties. Dit zijn aanpasbare spelregels. Geen medische beoordeling, actieve meldingen, getraind model of wijzigingen in je bestaande afspraken.
+- Dagadvies wordt bij opvragen berekend. Eigen energie heeft voorrang, anders tellen Body Battery en slaap mee. Een lage waarde beperkt het aantal suggesties. Dit zijn aanpasbare spelregels. Geen medische beoordeling, getraind model of wijzigingen in je bestaande afspraken.
 - De actuele laatste keuze bepaalt of een challenge meetelt. De log blijft behouden. XP telt per kalenderjaar en over alle jaren.
 - Van level n naar n+1 kost 300 + 100 × (n − 1) XP, met een maximum van 3.000. Skills kosten 100 + 50 × (n − 1), met een maximum van 1.500. Deze regels staan in rules.js. Laat ze vanaf 1 januari 2027 ongemoeid, anders verspringt je level.
 - Rangen: Brons, Zilver (level 10), Goud (20), Platina (28), Diamant (36), Crystal (45), Legendary (55) en Mythic (70).

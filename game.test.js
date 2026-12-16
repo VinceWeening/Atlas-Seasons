@@ -228,7 +228,7 @@ test('een weekplan bepaalt je doelen, zet challenges klaar en is te wissen',()=>
   const v=db.weekly.choose({week:next,mode:'push',items:[{date:'2026-12-22',routine:'gym',at:'18:30'}]},today);
   assert.deepEqual([v.choice,goals(next).gym,goals(today).gym],['push',4,3]);
   assert.equal(db.today('2026-12-22').current.find(x=>x.routine==='gym').at,'18:30');
-  assert.deepEqual(v.planned,[{date:'2026-12-22',routine:'gym',at:'18:30',action:'accept'}]);
+  assert.deepEqual(v.planned,[{date:'2026-12-22',routine:'gym',at:'18:30',action:'accept',note:null}]);
   // Wie de challenge zelf aanpast, krijgt het nieuwe aantal te zien.
   db.quests.save({id:'gym',label:'Krachttraining',skill:'Strength',effort:3,cadence:'week',times:5,minutes:60},today);
   assert.equal(goals(next).gym,5);

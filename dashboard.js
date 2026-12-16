@@ -9,8 +9,8 @@ import {add,between,monday} from './base.js';
 import {evidence,rewards,season,xpByEffort} from './rules.js';
 import {goalMetrics} from './season.js';
 
-export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','week.js','recap.js','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
-const types={html:'text/html',css:'text/css',js:'text/javascript',png:'image/png',woff2:'font/woff2'};
+export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
+const types={html:'text/html',css:'text/css',js:'text/javascript',webmanifest:'application/manifest+json',png:'image/png',woff2:'font/woff2'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
 function visible(){
@@ -49,7 +49,7 @@ function edited(name,input){
   c[name]=next;
   return c;
 }
-export function dashboard(store,sync,mode,planning=null){
+export function dashboard(store,sync,mode,planning=null,push=null,led=null){
   const hub=inventory();
   const current=liveHealth(hub);
   async function dayReport(d){
@@ -161,6 +161,21 @@ export function dashboard(store,sync,mode,planning=null){
     }
     if(route==='GET week-plan'){send(store.weekly.view(day(url.searchParams.get('week')||monday(local()[0]))));return true;}
     if(route==='POST week-plan'){send(store.weekly.choose(b));return true;}
+    if(route==='POST moment'){send(store.weekly.move(b));return true;}
+    if(path.startsWith('/ui/alerts')){
+      check(push,'Meldingen zijn hier niet beschikbaar',404);
+      if(route==='GET alerts'){send(push.info());return true;}
+      if(route==='POST alerts'){send(push.edit(b));return true;}
+      if(route==='POST alerts-on'){send(push.subscribe(b));return true;}
+      if(route==='POST alerts-off'){send(push.unsubscribe(b));return true;}
+      if(route==='POST alerts-test'){send(await push.test(b));return true;}
+    }
+    if(path.startsWith('/ui/panel')){
+      check(led,'Het ledpaneel is hier niet beschikbaar',404);
+      if(route==='GET panel'){send(led.info());return true;}
+      if(route==='POST panel'){send(led.edit(b));return true;}
+      if(route==='POST panel-test'){send(await led.test());return true;}
+    }
     if(route==='GET recaps'){send(store.recap.shelf());return true;}
     if(route==='GET recap'){send(store.recap.build(url.searchParams.get('kind')||'',url.searchParams.get('key')||''));return true;}
     if(route==='GET medals'){send({items:store.medals.overview()});return true;}

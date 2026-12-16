@@ -109,7 +109,7 @@ export function open(file,settings) {
   }
   // Je laatste keuze per challenge op een dag, met de bron of de geplande tijd.
   function current(d) {
-    return all('SELECT routine,action,xp,reason FROM latest WHERE day=?',d).map(({reason,...x})=>({...x,via:x.action==='done'&&reason.startsWith('auto:')?reason.slice(5):null,
+    return all('SELECT routine,action,xp,reason,(SELECT note FROM moments m WHERE m.day=latest.day AND m.routine=latest.routine) AS note FROM latest WHERE day=?',d).map(({reason,...x})=>({...x,via:x.action==='done'&&reason.startsWith('auto:')?reason.slice(5):null,
       at:x.action==='accept'?planTime(reason):null}));
   }
   function today(d,health) {
@@ -274,7 +274,7 @@ export function open(file,settings) {
     if(file!==':memory:')try{backup(dirname(file),path=>db.prepare('VACUUM INTO ?').run(path),d);}
     catch(e){console.error('Back-up mislukt:',e.message);}
   }
-  return {manual,storage,outbox:outbox(db,quests.list),plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,weekly,recap,skills:skillList,
+  return {manual,storage,outbox:outbox(db,quests.list,{move:weekly.move,drop:(date,routine)=>record({date,routine,action:'undo'})}),plan,record,update,today,wrapped,tick,settle,seen,game,series,quests,play,medals,weekly,recap,skills:skillList,
     backups:()=>file===':memory:'?[]:backups(dirname(file)),
     original:d=>JSON.parse(db.prepare('SELECT data FROM plans WHERE week=?').get(monday(day(d)))?.data??'null'),
     history:d=>all('SELECT * FROM log WHERE day=? ORDER BY seq',day(d)),close:()=>db.close()};

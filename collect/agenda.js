@@ -145,7 +145,7 @@ export async function schedule(c,from,until,load=readFeed){
           if(data.nextPageToken)warnings.push(source.name+' · alleen de eerste 500 afspraken.');
           const stamp=x=>Date.parse(x.dateTime||x.date+'T00:00:00Z');
           source.events=(data.items||[]).filter(e=>e.status!=='cancelled'&&e.start&&e.end).map(e=>({
-            title:String(e.summary||'Bezet').slice(0,200),start:stamp(e.start),end:stamp(e.end),
+            title:String(e.summary||'').slice(0,200),start:stamp(e.start),end:stamp(e.end),
             dayStart:e.start.date,dayEnd:e.end.date,allDay:!!e.start.date,free:e.transparency==='transparent'
           }));
         }catch{fallback.push(source);}
@@ -159,7 +159,8 @@ export async function schedule(c,from,until,load=readFeed){
           const result=data.calendars?.[source.id]||data.calendars?.[names.find(n=>n.id===source.id)?.raw]||
             (batch.length===1&&Object.keys(data.calendars||{}).length===1?Object.values(data.calendars)[0]:null);
           if(!Array.isArray(result?.busy)||result.errors?.length){source.failed=true;warnings.push(source.name+' · geen toegang tot bezette tijden.');continue;}
-          source.events=result.busy.map(e=>({title:'Bezet',start:Date.parse(e.start),end:Date.parse(e.end)}));
+          source.blind=true; // Google geeft zonder titelrecht alleen tijden. Atlas toont dan de naam van de agenda.
+          source.events=result.busy.map(e=>({title:'',start:Date.parse(e.start),end:Date.parse(e.end)}));
         }
       }
     }catch{for(const s of calendars)if(!s.events.length)s.failed=true;warnings.push('Google Agenda kon niet volledig worden gelezen. Controleer de koppeling.');}
@@ -170,5 +171,5 @@ export async function schedule(c,from,until,load=readFeed){
     try{source.events=await load(feed.url,from,until,true);}
     catch{source.failed=true;warnings.push(feed.name+' · abonnement niet bereikbaar.');}
   }
-  return {sources:sources.map(({name,busy,events,failed})=>({name,busy,events,failed:!!failed})),warnings};
+  return {sources:sources.map(({name,busy,events,failed,blind})=>({name,busy,events,failed:!!failed,blind:!!blind})),warnings:[...new Set(warnings)]};
 }

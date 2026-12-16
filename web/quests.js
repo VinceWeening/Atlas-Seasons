@@ -31,6 +31,8 @@ function questPage(){
     '<p class="notice gap">'+(w.choice?'Je koos '+choiceName[w.choice]+' voor deze week.':(w.knownDays?'Je agenda bevat deze week '+hours(w.busyMinutes)+' aan afspraken. ':'')+{busy:'Daarom liggen je weekdoelen lager.',normal:'Je weekdoelen staan op normaal.',quiet:'Daarom liggen je weekdoelen iets hoger.'}[w.mode])+'</p>'+btn('week-open:',icon('week')+'Weekplan openen','soft weekOpen')+
     (shelf.length?btn('quest-shelf',icon('archive')+(showArchived?'Archief verbergen':shelf.length+' in het archief'),'soft')+(showArchived?'<section class="panel gap">'+shelf.map(questRow).join('')+'</section>':''):'');
 }
+// Wat je op dit moment precies gaat doen. Leeg laten mag, dan geldt de vaste omschrijving.
+const noteField=(value,r)=>'<label>Wat ga je precies doen? (optioneel)<input name="note" maxlength="140" autocomplete="off" placeholder="'+esc(r.task)+'" value="'+esc(value)+'"></label>';
 function questDetail(id){
   const r=routine(id);if(!r)return;
   const d=state.daily,now=d.current.find(x=>x.routine===id),ok=now?.action==='done',future=d.day>state.now,seen=d.insights.find(i=>i.id===id);
@@ -40,10 +42,10 @@ function questDetail(id){
   if(r.archived)return show(r.label,facts+'<div class="actions gap">'+btn('quest-back:'+id,'Terugzetten','primary')+'</div>');
   const slot=proposals().find(p=>p.r.id===id&&p.at!=null);
   const time=now?.at??(slot?hm(slot.at).replace('.',':'):'');
-  show(r.label,facts+
+  show(r.label,'<p>'+esc(now?.note||r.task)+'</p>'+facts+
     (ok?'<div class="actions gap">'+btn('undo:'+id,'Heropenen','soft'):
       '<label>Toelichting (optioneel)<input id="reason" maxlength="300" autocomplete="off"></label><div class="actions">'+(future?'':btn('done:'+id,'Voltooid','primary'))+btn('defer:'+id,'Uitstellen','soft')+btn('skip:'+id,'Overslaan','soft')+(now&&now.action!=='undo'?btn('undo:'+id,'Keuze wissen','ghost'):''))+'</div>'+
-    (ok||d.day<state.now?'':'<form id="plan" data-id="'+id+'"><div class="two keep"><label>Inplannen om<input type="time" name="at" required value="'+time+'"></label><button class="soft" style="align-self:end;min-height:44px">Op mijn planning</button></div></form>')+
+    (ok||d.day<state.now?'':'<form id="plan" data-id="'+id+'"><div class="two keep"><label>Inplannen om<input type="time" name="at" required value="'+time+'"></label><button class="soft" style="align-self:end;min-height:44px">Op mijn planning</button></div>'+noteField(now?.note,r)+'</form>')+
     '<div class="actions gap">'+btn('quest-edit:'+id,'Aanpassen','ghost')+btn('quest-archive:'+id,'Archiveren','ghost')+'</div>');
 }
 async function questForm(id){
@@ -51,7 +53,7 @@ async function questForm(id){
   const r=id==='new'?{label:'',skill:'Lifestyle',effort:2,cadence:'week',minutes:30,targets:[2,3,4],verify:null}:data.items.find(x=>x.id===id);
   if(!r)return;
   const metric=r.verify?.metric??'',kind=data.evidence.find(e=>e.id===metric);
-  show(id==='new'?'Eigen challenge':'Challenge aanpassen','<form id="quest" data-id="'+id+'"><label>Naam<input name="label" required maxlength="60" autocomplete="off" placeholder="Bijvoorbeeld 20 minuten lezen" value="'+esc(r.label)+'"></label>'+
+  show(id==='new'?'Eigen challenge':'Challenge aanpassen','<form id="quest" data-id="'+id+'"><label>Naam<input name="label" required maxlength="60" autocomplete="off" placeholder="Bijvoorbeeld 20 minuten lezen" value="'+esc(r.label)+'"></label><label>Wat ga je doen? (optioneel)<textarea name="todo" rows="2" maxlength="140" placeholder="'+esc(r.task??'Beschrijf het zo dat je meteen kunt beginnen')+'">'+esc(r.todo)+'</textarea></label>'+
     '<fieldset><legend>Skill</legend>'+picks('skill',Object.keys(skillIcons).map(s=>[s,'<i class="dot"></i>'+s,skillClass(s)]),r.skill)+'</fieldset>'+
     '<fieldset><legend>Moeilijkheid</legend>'+picks('effort',[1,2,3].map(n=>[n,efforts[n]+' <small>+'+(id!=='new'&&r.effort===n?r.xp:data.xp[n])+'</small>']),r.effort)+'</fieldset>'+
     '<fieldset><legend>Hoe vaak</legend>'+picks('cadence',[['day','Elke dag'],['week','Per week']],r.cadence)+'</fieldset>'+
@@ -85,10 +87,15 @@ Object.assign(handlers,{
   async 'quest-back'(id){await api('/ui/challenge-archive',{id,archived:false});pageData.quest=null;modal.close();await load();toast('Weer actief');}
 });
 Object.assign(submits,{
-  plan:(b,f)=>choice(f.dataset.id,'accept','om '+b.at),
+  async plan(b,f){
+    const id=f.dataset.id,date=state.daily.day,had=state.daily.current.find(x=>x.routine===id&&x.action==='accept');
+    if(!had)await api('/v1/checkin',{date,routine:id,action:'accept',reason:'om '+b.at});
+    await api('/ui/moment',{date,routine:id,at:b.at,note:b.note});
+    modal.close();await load();toast('Staat op je planning'+inGoogle());
+  },
   async quest(b,f){
     const id=f.dataset.id;
-    await api('/ui/challenge',{...(id==='new'?{}:{id}),label:b.label,skill:b.skill,effort:Number(b.effort),cadence:b.cadence,
+    await api('/ui/challenge',{...(id==='new'?{}:{id}),label:b.label,skill:b.skill,effort:Number(b.effort),cadence:b.cadence,todo:b.todo.trim(),
       ...(b.cadence==='week'?{times:Number(b.times)}:{}),minutes:Number(b.minutes),...(b.metric?{metric:b.metric,min:Number(b.min)}:{})});
     pageData.quest=null;modal.close();await load();toast(id==='new'?'Challenge toegevoegd':'Opgeslagen');
   }

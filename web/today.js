@@ -15,7 +15,7 @@ function dayEvents(d){
   return data&&eventsOf(data,d);
 }
 function eventsOf(data,d){
-  return data.sources.flatMap((s,i)=>s.events.map(e=>({...e,...span(e),title:e.title||s.name,name:s.name,busy:s.busy&&!e.free,tone:i%5})))
+  return data.sources.flatMap((s,i)=>s.events.map(e=>({...e,...span(e),title:e.title||s.name,name:s.name,busy:s.busy&&!e.free,tone:toneOf(i)})))
     .filter(e=>e.first<=d&&e.last>=d)
     .map(e=>({...e,from:e.allDay||e.first<d?0:minuteOf(e.start),to:e.allDay||e.last>d?1440:minuteOf(e.end)||1440}))
     .sort((a,b)=>a.from-b.from||b.to-a.to);
@@ -24,7 +24,7 @@ const hasAgenda=()=>Boolean(knownSchedule(state.daily.week.week)?.sources.some(s
 function planned(){
   return state.daily.current.filter(x=>x.action==='accept'&&x.at).map(x=>{
     const r=routine(x.routine),[h,m]=x.at.split(':').map(Number),from=h*60+m;
-    return r&&{mine:true,id:r.id,title:r.label,from,to:Math.min(1440,from+r.minutes),busy:true};
+    return r&&{mine:true,id:r.id,title:r.label,tone:skillClass(r.skill),todo:x.note||r.task,from,to:Math.min(1440,from+r.minutes),busy:true};
   }).filter(Boolean);
 }
 // Vrije tijd tussen gesorteerde afspraken, van 'at' tot 'end' in minuten.
@@ -110,7 +110,7 @@ function why(){
 function taskRow(r){
   const d=state.daily,now=d.current.find(x=>x.routine===r.id),a=now?.action,ok=a==='done',u=units[r.verify?.metric];
   const note=ok?(now.via?'<span class="good">Geverifieerd · '+esc(now.via)+'</span>':'<span class="good">Voltooid</span>'):
-    a==='accept'?'Gepland'+(now.at?' om '+now.at.replace(':','.'):''):a==='defer'?'Uitgesteld':a==='skip'?'Overgeslagen':
+    a==='accept'?'Gepland'+(now.at?' om '+now.at.replace(':','.'):'')+(now.note?' · '+esc(now.note):''):a==='defer'?'Uitgesteld':a==='skip'?'Overgeslagen':
     r.proof?.value!=null&&r.verify.min>1?num(r.proof.value)+' van '+num(r.verify.min)+' '+u:r.cadence==='week'?weekCount(r):duration(r.minutes);
   return '<div class="task '+(ok?'isDone':'')+'">'+btn('done:'+r.id,'<i>'+icon('check')+'</i>','tick',(ok?'Heropen ':'Voltooi ')+r.label,pressed(ok)+(d.day>state.now?' disabled':''))+
     btn('task:'+r.id,'<span><b>'+esc(r.label)+'</b><sub class="'+skillClass(r.skill)+'"><i class="dot"></i>'+esc(r.skill)+' · '+note+'</sub></span><span class="xp">+'+r.xp+'</span>','taskMain')+'</div>';
@@ -142,7 +142,7 @@ function dayPanel(){
   const d=state.daily.day,all=dayEvents(d),p=proposal();
   const head=(text='')=>'<section class="panel day"><h3>'+(isToday()?'Dagplanning':'Planning')+'<small>'+text+'</small></h3>';
   if(!all)return head()+'<p>'+(dayFailed?esc(dayFailed):'Agenda ophalen…')+'</p></section>';
-  const own=planned(),offered=p?.at!=null?[{mine:true,offer:true,id:p.r.id,title:p.r.label,from:p.at,to:p.at+p.r.minutes}]:[];
+  const own=planned(),offered=p?.at!=null?[{mine:true,offer:true,id:p.r.id,title:p.r.label,tone:skillClass(p.r.skill),todo:p.r.task,from:p.at,to:p.at+p.r.minutes}]:[];
   if(!knownSchedule(state.daily.week.week).sources.length&&!own.length)
     return head()+'<p>Koppel je agenda. Dan zoekt Atlas zelf een vrij moment voor je challenges.</p>'+btn('page:agendas',icon('calendar')+'Agenda koppelen','soft')+'</section>';
   const whole=all.filter(e=>e.allDay),timed=all.filter(e=>!e.allDay);
@@ -152,7 +152,7 @@ function dayPanel(){
   const y=m=>Math.round((m-start*60)*46/60),time=r=>hm(r.from)+'–'+(r.to===1440?'24.00':hm(r.to));
   const past=r=>d<state.now||(now!=null&&r.to<=now);
   const block=r=>{
-    const height=Math.max(22,y(r.to)-y(r.from)-3),cls='block'+(past(r)?' past':'')+(height<40?' flat':'')+(r.mine?' mine':'');
+    const height=Math.max(22,y(r.to)-y(r.from)-3),cls='block'+(past(r)?' past':'')+(height<40?' flat':'')+' '+r.tone+(r.mine?' mine'+(r.offer?'':' booked'):' ev');
     const css='style="top:'+y(r.from)+'px;height:'+height+'px;left:'+100*r.lane/r.lanes+'%;width:calc('+100/r.lanes+'% - 3px)"';
     const text='<b>'+esc(r.title)+'</b><time>'+(height<40?hm(r.from):time(r)+(r.offer?' · voorstel':''))+'</time>';
     return r.mine?btn('task:'+r.id,text,cls,'',css):'<div class="'+cls+'" '+css+'>'+text+'</div>';
@@ -163,10 +163,10 @@ function dayPanel(){
   const later=rows.filter(r=>!past(r)||d<state.now),gone=rows.length-later.length;
   const line=r=>{
     const live=now!=null&&r.from<=now&&r.to>now&&!r.mine;
-    const text='<time>'+hm(r.from)+'</time><div>'+(live?'<span class="nowTag">Nu</span>':'')+'<b>'+esc(r.title)+'</b><sub>'+(r.offer?'Voorstel van Atlas':r.mine?'Op je planning':esc(r.name))+(live?' · nog '+duration(r.to-now):'')+'</sub></div><small>'+duration(r.to-r.from)+'</small>';
-    return '<div class="dayRow'+(live?' now':'')+(r.mine?' mine':'')+'">'+text+'</div>';
+    const text='<time>'+hm(r.from)+'</time><div>'+(live?'<span class="nowTag">Nu</span>':'')+'<b>'+esc(r.title)+'</b><sub>'+(r.mine?(r.offer?'Voorstel · ':'')+esc(r.todo):r.title===r.name?'tot '+(r.to===1440?'24.00':hm(r.to)):esc(r.name))+(live?' · nog '+duration(r.to-now):'')+'</sub></div><small>'+duration(r.to-r.from)+'</small>';
+    return '<div class="dayRow '+r.tone+(live?' now':'')+(r.mine?' mine'+(r.offer?'':' booked'):'')+'">'+text+'</div>';
   };
-  const list='<div class="dayRows"><div class="strip" aria-hidden="true">'+rows.map(r=>'<i class="'+(r.mine?'mine':'')+'" style="left:'+at(r.from)+'%;width:'+(at(r.to)-at(r.from))+'%"></i>').join('')+(now!=null?'<u style="left:'+at(now)+'%"></u>':'')+
+  const list='<div class="dayRows"><div class="strip" aria-hidden="true">'+rows.map(r=>'<i class="'+r.tone+(r.mine?' mine':'')+'" style="left:'+at(r.from)+'%;width:'+(at(r.to)-at(r.from))+'%"></i>').join('')+(now!=null?'<u style="left:'+at(now)+'%"></u>':'')+
     '</div><div class="stripHours">'+[0,.25,.5,.75,1].map(f=>'<span>'+Math.round(start+f*(stop-start))+'</span>').join('')+'</div>'+
     later.map(line).join('')+(later.length?'':'<p>'+(rows.length?'Je afspraken voor vandaag zitten erop.':'Geen afspraken op deze dag.')+'</p>')+(gone?'<sub>'+gone+' eerder vandaag</sub>':'')+'</div>';
   return head(timed.length+(timed.length===1?' afspraak':' afspraken')+(free?' · '+duration(free)+' vrij':''))+(whole.length?'<div class="chips modulebar">'+whole.map(e=>'<span class="chip">'+esc(e.title)+'</span>').join('')+'</div>':'')+grid+list+

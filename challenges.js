@@ -8,6 +8,18 @@ const extra={
   build:{minutes:30,verify:{metric:'code',min:1}},
   learn:{minutes:10,verify:{metric:'questions',min:10}}
 };
+// Wat je concreet doet. Zonder eigen tekst zegt Atlas wanneer de challenge telt.
+const steps={
+  strength:()=>'Doe je training en log hem in Hevy of Strava.',
+  sport:()=>'Ga sporten en log het in Hevy of Strava.',
+  distance:n=>'Leg minstens '+n+' km af en log het in Strava.',
+  steps:n=>'Zet minstens '+n.toLocaleString('nl-NL')+' stappen.',
+  sleep:n=>'Slaap minstens '+Math.floor(n/60)+' u'+(n%60?' '+n%60+' min':'')+'.',
+  code:()=>'Werk aan je project en push je code naar GitHub.',
+  questions:n=>'Beantwoord minstens '+n+' vragen.',
+  study:n=>'Studeer minstens '+n+' minuten.'
+};
+export const task=r=>r.todo||steps[r.verify?.metric]?.(r.verify.min)||'Neem er '+(r.minutes%60?r.minutes+' minuten':r.minutes/60+' uur')+' voor en vink hem daarna af.';
 const spread=n=>[Math.max(1,n-1),n,Math.min(7,n+1)]; // druk, normaal, rustig
 
 export function challenges(db,storage,base,context){
@@ -23,6 +35,7 @@ export function challenges(db,storage,base,context){
       return item;
     });
     out.push(...[...own.values()].filter(x=>x.label).map(x=>({...x,custom:true})));
+    for(const r of out)r.task=task(r);
     return everything?out:out.filter(x=>!x.archived);
   }
   function save(b,today=local()[0]){
@@ -34,6 +47,7 @@ export function challenges(db,storage,base,context){
     check(['day','week'].includes(b.cadence),'Kies elke dag of per week');
     check(b.cadence==='day'||number(b.times,7)&&b.times>0,'Kies 1 tot en met 7 keer per week');
     check(number(b.minutes,600)&&b.minutes>0,'Kies een duur van 1 tot en met 600 minuten');
+    const todo=b.todo===undefined?old?.todo??'':b.todo===''?'':line(b.todo,140,'Beschrijf in maximaal 140 tekens wat je gaat doen');
     let verify=null;
     if(b.metric){
       check(typeof b.metric==='string'&&Object.hasOwn(evidence,b.metric),'Onbekende controle');
@@ -44,7 +58,7 @@ export function challenges(db,storage,base,context){
     const keep=old&&JSON.stringify(old.verify)===JSON.stringify(verify);
     const id=old?.id??'c-'+randomBytes(5).toString('hex');
     write.run(id,JSON.stringify({label,skill:b.skill,effort:b.effort,xp:old?.effort===b.effort?old.xp:xpByEffort[b.effort],
-      cadence:b.cadence,minutes:b.minutes,verify,
+      cadence:b.cadence,minutes:b.minutes,verify,todo,
       // Een nieuwe controle telt vanaf vandaag, zodat je niet met terugwerkende kracht XP krijgt.
       since:keep?old.since:today,
       targets:b.cadence==='day'?[7,7,7]:old?.cadence==='week'&&old.targets[1]===b.times?old.targets:spread(b.times)}),old?.archived?1:0);
