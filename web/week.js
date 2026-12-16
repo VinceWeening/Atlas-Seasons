@@ -104,16 +104,15 @@ function weekLegend(items){
   for(const x of items){const k=x.kind+x.group,g=groups.get(k)??{...x,n:0,sum:0};g.n++;g.sum+=x.minutes;groups.set(k,g);}
   return '<div class="legend">'+[...groups.values()].sort((a,b)=>(a.kind==='task')-(b.kind==='task')||b.sum-a.sum).map(g=>'<span class="'+g.tone+'"><i class="'+(g.kind==='task'?'round':'')+'"></i>'+esc(g.group)+'<b>'+(g.kind==='task'?g.n+'×':g.sum?hours(g.sum):g.n+'×')+'</b></span>').join('')+'</div>';
 }
-function weekCalendar(data,plan){
-  const schedule=knownSchedule(data.week);
-  if(!schedule)return '<section class="panel"><h3>Kalender</h3><p>'+(weekFailed?esc(weekFailed):'Agenda ophalen…')+'</p></section>';
-  if(!plan.known)return '<section class="panel"><h3>Kalender</h3><p>'+(schedule.sources.length?'Je agenda is nu niet bereikbaar. Je kunt je doelen wel alvast kiezen.':'Koppel je agenda. Dan verdeelt Atlas je challenges over je vrije tijd.')+'</p>'+(demo?'':btn('page:agendas',icon('calendar')+'Agenda’s beheren','soft'))+'</section>'+todoPanel(data,weekItems(data,schedule,plan));
-  const items=weekItems(data,schedule,plan),tasks=items.filter(x=>x.kind==='task'&&x.from!=null&&x.state!=='done');
-  const all=data.days.map(x=>{
-    const events=eventsOf(schedule,x.date),night=e=>e.first<x.date&&e.to<=360;
+// Zeven dagen naast elkaar. Weekplan en Agenda gebruiken hetzelfde raster.
+// Per dag: date, head (de kop), events uit je agenda's en eventueel tasks.
+const dayHead=d=>date(d,{weekday:'short'})+' <b>'+Number(d.slice(8))+'</b>';
+function weekRaster(days,now){
+  const all=days.map(x=>{
+    const night=e=>e.first<x.date&&e.to<=360;
     // Wat de hele dag duurt of alleen nog in de nacht doorloopt, staat boven de kalender.
-    const top=events.filter(e=>e.allDay||night(e)).map(e=>'<i class="'+e.tone+'" title="'+esc(e.title)+'">'+(e.allDay?'':'tot '+hm(e.to)+' ')+esc(e.title)+'</i>');
-    return {...x,past:x.date<data.now,top,rows:lanes([...events.filter(e=>!e.allDay&&!night(e)),...tasks.filter(t=>t.date===x.date)].sort((a,b)=>a.from-b.from||b.to-a.to))};
+    const top=x.events.filter(e=>e.allDay||night(e)).map(e=>'<i class="'+e.tone+'" title="'+esc(e.title)+'">'+(e.allDay?'':'tot '+hm(e.to)+' ')+esc(e.title)+'</i>');
+    return {...x,past:x.date<now,top,rows:lanes([...x.events.filter(e=>!e.allDay&&!night(e)),...x.tasks??[]].sort((a,b)=>a.from-b.from||b.to-a.to))};
   });
   const rows=all.flatMap(x=>x.rows),start=Math.min(8,...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(22,...rows.map(r=>Math.ceil(r.to/60))),size=36,top=Math.min(2,Math.max(...all.map(x=>x.top.length)));
   const y=m=>Math.round((m-start*60)*size/60);
@@ -123,8 +122,15 @@ function weekCalendar(data,plan){
     const cls='block '+r.tone+(height<40?' flat':'')+(r.lanes>1?' narrow':'');
     return tripMarks(r,y)+btn(r.act,text,cls+(r.state?' mine '+r.state+(r.clash?' clash':''):' ev'),'',css);
   };
-  const grid='<div class="weekGrid" style="--rows:'+(stop-start)+';--size:'+size+'px;--top:'+top+'"><div class="hours">'+Array.from({length:stop-start+1},(_,i)=>'<span style="top:'+i*size+'px">'+hm((start+i)*60)+'</span>').join('')+'</div>'+
-    all.map(x=>'<div class="col'+(x.past?' past':'')+(x.date===data.now?' today':'')+'"><header>'+date(x.date,{weekday:'short'})+' <b>'+Number(x.date.slice(8))+'</b><sub>'+(x.busy?hours(x.busy):'vrij')+'</sub></header><div class="top">'+(x.top.length>2?x.top[0]+'<i>+'+(x.top.length-1)+' andere</i>':x.top.join(''))+'</div><div class="cells">'+x.rows.map(block).join('')+'</div></div>').join('')+'</div>';
+  return '<div class="weekGrid" style="--rows:'+(stop-start)+';--size:'+size+'px;--top:'+top+'"><div class="hours">'+Array.from({length:stop-start+1},(_,i)=>'<span style="top:'+i*size+'px">'+String(start+i).padStart(2,'0')+'<em>.00</em></span>').join('')+'</div>'+
+    all.map(x=>'<div class="col'+(x.past?' past':'')+(x.date===now?' today':'')+'">'+x.head+'<div class="top">'+(x.top.length>2?x.top[0]+'<i>+'+(x.top.length-1)+' andere</i>':x.top.join(''))+'</div><div class="cells">'+x.rows.map(block).join('')+'</div></div>').join('')+'</div>';
+}
+function weekCalendar(data,plan){
+  const schedule=knownSchedule(data.week);
+  if(!schedule)return '<section class="panel"><h3>Kalender</h3><p>'+(weekFailed?esc(weekFailed):'Agenda ophalen…')+'</p></section>';
+  if(!plan.known)return '<section class="panel"><h3>Kalender</h3><p>'+(schedule.sources.length?'Je agenda is nu niet bereikbaar. Je kunt je doelen wel alvast kiezen.':'Koppel je agenda. Dan verdeelt Atlas je challenges over je vrije tijd.')+'</p>'+(demo?'':btn('page:agendas',icon('calendar')+'Agenda’s beheren','soft'))+'</section>'+todoPanel(data,weekItems(data,schedule,plan));
+  const items=weekItems(data,schedule,plan),tasks=items.filter(x=>x.kind==='task'&&x.from!=null&&x.state!=='done');
+  const grid=weekRaster(data.days.map(x=>({date:x.date,head:'<header>'+dayHead(x.date)+'<sub>'+(x.busy?hours(x.busy):'vrij')+'</sub></header>',events:eventsOf(schedule,x.date),tasks:tasks.filter(t=>t.date===x.date)})),data.now);
   const blind=schedule.sources.filter(s=>s.blind&&s.events.length).length;
   const hint=blind&&!demo?'<div class="hint"><p>Google geeft van '+(blind===1?'één agenda':blind+' agenda’s')+' alleen bezette tijden door. Daarom zie je de naam van de agenda in plaats van de afspraak.</p>'+btn('planning-on',icon('calendar')+'Afspraaktitels tonen','soft')+'</div>':'';
   return '<section class="panel weekCal"><h3>Je week in kleur<span class="legendRow"><small><i class="key mine"></i>Voorstel</small><small><i class="key booked"></i>Gepland</small></span></h3>'+weekLegend(items)+hint+grid+

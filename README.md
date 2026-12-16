@@ -1,4 +1,4 @@
-# Atlas Seasons · 0.11.0
+# Atlas Seasons · 0.12.0
 
 Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
@@ -24,7 +24,7 @@ Ga naar Koppelingen → Home Assistant. Zet de koppeling aan, gebruik het basisa
 
 ### Agenda
 
-Open Agenda via het hoofdmenu, via je profiel op een telefoon of via **Hele week** op Vandaag. De week toont naast de voor je planning gekozen agenda’s ook de in Google aangevinkte kalenders (als je de lijst mag lezen) en alle iCal-abonnementen. Vandaag toont je dag als tijdlijn en zoekt daarin vrije tijd voor je challenges. De browser houdt dit overzicht twee minuten in geheugen. Selecteer een dag, filter op een kalender of blader per week. Via Beheren kun je de selectie bijwerken. Atlas toont iCal-titels alleen op deze pagina en bewaart ze niet in de database. Google geeft standaard alleen bezette tijden. Voor namen kies je **Beheren → Google koppelen → Afspraaktitels lezen → Verbinden**. Dit vraagt Google om kalendergebeurtenissen te mogen lezen via calendar.events.readonly. Atlas vraagt alleen status, titel, tijden en beschikbaarheid op. Zonder die toestemming blijft de weergave van bezette tijd beschikbaar waar Google dat toestaat.
+Open Agenda via het hoofdmenu, via je profiel op een telefoon of via **Hele week** op Vandaag. **Naast elkaar** zet de zeven dagen in kolommen, ook op je telefoon. Tik op een dag voor de afspraken van die dag eronder, of op een afspraak om hem te openen. **Lijst** zet alles onder elkaar. Atlas onthoudt je keuze per apparaat. De week toont naast de voor je planning gekozen agenda’s ook de in Google aangevinkte kalenders (als je de lijst mag lezen) en alle iCal-abonnementen. Vandaag toont je dag als tijdlijn en zoekt daarin vrije tijd voor je challenges. De browser houdt dit overzicht twee minuten in geheugen. Selecteer een dag, filter op een kalender of blader per week. Via Beheren kun je de selectie bijwerken. Atlas toont iCal-titels alleen op deze pagina en bewaart ze niet in de database. Google geeft standaard alleen bezette tijden. Voor namen kies je **Beheren → Google koppelen → Afspraaktitels lezen → Verbinden**. Dit vraagt Google om kalendergebeurtenissen te mogen lezen via calendar.events.readonly. Atlas vraagt alleen status, titel, tijden en beschikbaarheid op. Zonder die toestemming blijft de weergave van bezette tijd beschikbaar waar Google dat toestaat.
 
 ### Planning in Google Agenda
 

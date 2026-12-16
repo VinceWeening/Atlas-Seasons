@@ -307,7 +307,7 @@ details{font-size:13px;color:var(--text-3);margin-top:18px}summary{cursor:pointe
 .subscription{border-top:1px solid var(--line-subtle);margin-top:16px;padding:14px 0 0;overflow-wrap:anywhere}.subscription p{margin-bottom:10px}
 .sensorPick{max-height:34vh;overflow:auto;margin:8px 0}#sensorChoices{margin:16px 0}#sensorChoices p{font-size:13px}
 .planTools,.planFilter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.planFilter{border-top:1px solid var(--line-subtle);margin-top:14px;padding:14px 0}.planFilter select{margin:0;width:min(60%,330px)}
-#plannerBody{margin-top:14px}
+#plannerBody{margin-top:14px}.planner .legend{margin:0 0 14px}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.week button{flex-direction:column;gap:3px;padding:9px 0;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--text-3);min-width:0}.week button:hover{background:rgba(255,255,255,.03)}.week b{font:600 15px var(--mono);color:var(--text)}.week i{display:flex;gap:3px;min-height:6px}
 .week .today{border-color:rgba(131,212,255,.5)}.week .chosen{background:rgba(131,212,255,.14);border-color:rgba(131,212,255,.6)}.week .dot{width:6px;height:6px;border-radius:50%}
 .tone0{--tone:#62DDB0}.tone1{--tone:#FF9F6B}.tone2{--tone:#83D4FF}.tone3{--tone:#FF85B8}.tone4{--tone:#F2C14E}.tone5{--tone:#B9D36A}.tone6{--tone:#D88BFF}.tone7{--tone:#C9A58B}
@@ -348,7 +348,7 @@ details{font-size:13px;color:var(--text-3);margin-top:18px}summary{cursor:pointe
  dialog:not(#unlock){width:100%;max-width:560px;margin:auto auto 0;border-radius:26px 26px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
 }
 @media(max-width:430px){
- .planEvent{grid-template-columns:100px minmax(0,1fr) 18px}.two:not(.keep){grid-template-columns:1fr}.planTools .soft{padding:0 10px}
+ .planEvent{grid-template-columns:100px minmax(0,1fr) 18px}.two:not(.keep){grid-template-columns:1fr}.planTools .soft{padding:0 8px}.planTools .switches{gap:4px}.planFilter{flex-wrap:nowrap}.planFilter select{flex:1;min-width:0;padding-inline:10px 4px}.planSum{display:none}.planSum+.planFilter{margin-top:0}
  .medals{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.medals button{padding:12px 3px;font-size:12px}
 }
 
@@ -361,12 +361,13 @@ details{font-size:13px;color:var(--text-3);margin-top:18px}summary{cursor:pointe
 .weekOpen{margin:0 8px 16px 0}
 .legendRow{display:flex;gap:14px}.legendRow small{display:flex;align-items:center;gap:6px}.key{width:14px;height:10px;border-radius:3px;background:var(--raised);border:1px solid var(--line-strong)}.key.mine{border:1px dashed var(--text-2);background:none}.key.booked{border:1px solid var(--text-2);background:var(--hover)}
 .weekGrid{display:grid;grid-template-columns:42px repeat(7,minmax(0,1fr));gap:0 5px;margin-top:6px}
-.weekGrid .hours{position:relative;margin-top:calc(52px + var(--top)*20px);font:11px/1 var(--mono);color:var(--text-3)}.weekGrid .hours span{position:absolute;transform:translateY(-5px)}
+.weekGrid .hours{position:relative;margin-top:calc(52px + var(--top)*20px);font:11px/1 var(--mono);color:var(--text-3)}.weekGrid .hours span{position:absolute;transform:translateY(-5px)}.weekGrid .hours em{font-style:normal}
 .weekGrid header{display:block;height:46px;margin:0 0 6px;text-align:center;font-size:12px;color:var(--text-2);line-height:1.4}.weekGrid header b{color:var(--text);font-size:14px}.weekGrid header sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.weekGrid .today header b{color:var(--accent)}.weekGrid .past{opacity:.5}
+.weekGrid .head{display:block;width:100%;min-height:0;height:46px;margin:0 0 6px;padding:2px 0;border-radius:8px;text-align:center;font-size:12px;font-weight:400;color:var(--text-2);line-height:1.4}.weekGrid .head b{color:var(--text);font-size:14px}.weekGrid .head sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.weekGrid .head:hover{background:var(--raised)}.weekGrid .head.chosen{background:rgba(131,212,255,.14)}.weekGrid .today header b,.weekGrid .today .head b{color:var(--accent)}.weekGrid .past{opacity:.5}
 .weekGrid .cells{position:relative;height:calc(var(--rows)*var(--size) + 4px);border-radius:8px;background:repeating-linear-gradient(var(--line-subtle) 0 1px,transparent 1px var(--size)),var(--bg-inset)}
-.weekGrid .block{padding:3px 6px;border-radius:7px;font-size:12px;line-height:1.3}.weekGrid .block b{font-weight:500;white-space:normal;overflow-wrap:anywhere}.weekGrid .block time{display:block;font-size:11px}.weekGrid .block.flat{padding-block:0}.weekGrid .block.flat b{white-space:nowrap}
-.weekGrid .narrow{padding-inline:4px;font-size:11px;letter-spacing:-.01em}.weekGrid .narrow time{font-size:10px;letter-spacing:-.04em}
+.weekGrid .block{padding:3px 6px;border-radius:7px;font-size:12px;line-height:1.3}.weekGrid .block b{font-weight:500;white-space:normal;overflow-wrap:anywhere}.weekGrid .block time{display:block;font-size:11px}.weekGrid .block:not(.flat){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0}.weekGrid .block.flat{padding-block:0}.weekGrid .block.flat b{white-space:nowrap}
+.weekGrid .narrow{padding-inline:4px;font-size:11px;letter-spacing:-.01em}.weekGrid .narrow time{font-size:10px;letter-spacing:-.04em}.weekGrid .narrow sub{display:none}
 .weekGrid .block sub{font-size:11px;line-height:1.25;margin-top:2px;overflow-wrap:anywhere}
 .weekGrid .top{height:calc(var(--top)*20px);overflow:hidden}.weekGrid .top i{display:block;height:18px;margin-bottom:2px;padding:0 5px;border-left:3px solid var(--tone,var(--line-strong));border-radius:4px;background:color-mix(in srgb,var(--tone,var(--line-strong)) 17%,var(--surface));font:11px/18px Geist,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weekCal .legend{margin:0 0 14px}.legend i.round{border-radius:50%}
@@ -405,7 +406,9 @@ dialog#story{width:min(94vw,430px);height:min(94dvh,800px);max-height:none;paddi
 @media(max-width:1239px){.weekLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.weekLayout>.stack{grid-column:1;grid-row:auto}}
 @media(max-width:899px){
  main:has(>.weekLayout){display:flex;flex-direction:column}main:has(>.weekLayout)>*{width:100%}.weekModes{order:1;margin-top:14px}
- .weekLayout,.weekLayout>.stack{gap:14px}.weekGrid{display:none}.weekModes .segment{width:auto}.weekModes .segment button{flex:1;padding:0 6px}.legendRow{display:none}
+ .weekLayout,.weekLayout>.stack{gap:14px}.weekCal .weekGrid{display:none}
+ .planner .weekGrid{grid-template-columns:16px repeat(7,minmax(0,1fr));gap:0 2px;margin-inline:-10px}.planner .weekGrid .hours{font-size:10px}.planner .weekGrid .hours em{display:none}.planner .weekGrid .head sub{display:none}
+ .planner .weekGrid .block{padding:2px 0 2px 3px;border-left-width:2px;border-radius:4px;font-size:10px;line-height:1.2;letter-spacing:-.02em;-webkit-hyphens:auto;hyphens:auto}.planner .weekGrid .block.flat{align-items:flex-start}.planner .weekGrid .block.flat b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.planner .weekGrid .block time,.planner .weekGrid .block sub{display:none}.planner .weekGrid .narrow b{white-space:nowrap;text-overflow:clip}.planner .weekGrid .top i{padding:0 2px;border-left-width:2px;font-size:9px}.weekModes .segment{width:auto}.weekModes .segment button{flex:1;padding:0 6px}.legendRow{display:none}
  .stepper .small{width:38px;height:44px}
  .home .noteCard{order:1}.weekOpen{width:100%}
  dialog#story{width:100%;max-width:none;height:100dvh;margin:0;border-radius:0;padding:0}
