@@ -85,7 +85,7 @@ function todoRow(x,withDay){
 const weekSort=()=>pref('weeksort')==='tone'?'tone':'day';
 function todoPanel(data,items){
   const open=items.filter(x=>x.last>=data.now),tasks=open.filter(x=>x.kind==='task'&&x.state!=='done').length;
-  const head='<h3>'+(data.week>data.now?'Wat je te doen hebt':'Wat je nog te doen hebt')+'<small>'+(tasks===1?'1 challenge':tasks+' challenges')+' · '+open.filter(x=>x.kind==='event').length+' afspraken</small></h3>'+choose('week-sort',[['day','Per dag'],['tone','Per kleur']],weekSort());
+  const head='<div class="todoHead"><small>'+(tasks===1?'1 challenge':tasks+' challenges')+' · '+countText(open.filter(x=>x.kind==='event').length)+'</small>'+choose('week-sort',[['day','Per dag'],['tone','Per kleur']],weekSort())+'</div>';
   let body;
   if(weekSort()==='tone'){
     const groups=new Map();
@@ -105,58 +105,90 @@ function weekLegend(items){
   return '<div class="legend">'+[...groups.values()].sort((a,b)=>(a.kind==='task')-(b.kind==='task')||b.sum-a.sum).map(g=>'<span class="'+g.tone+'"><i class="'+(g.kind==='task'?'round':'')+'"></i>'+esc(g.group)+'<b>'+(g.kind==='task'?g.n+'×':g.sum?hours(g.sum):g.n+'×')+'</b></span>').join('')+'</div>';
 }
 // Zeven dagen naast elkaar. Weekplan en Agenda gebruiken hetzelfde raster.
-// Per dag: date, head (de kop), events uit je agenda's en eventueel tasks.
-const dayHead=d=>date(d,{weekday:'short'})+' <b>'+Number(d.slice(8))+'</b>';
-function weekRaster(days,now){
+// Per dag: date, head (de kop), events uit je agenda's en eventueel tasks. Met 'fit' vult het raster precies die hoogte.
+const dayHead=d=>'<span>'+date(d,{weekday:'short'})+'</span><b>'+Number(d.slice(8))+'</b>';
+function weekRaster(days,now,{fit=0,from=8,to=22}={}){
   const all=days.map(x=>{
     const night=e=>e.first<x.date&&e.to<=360;
     // Wat de hele dag duurt of alleen nog in de nacht doorloopt, staat boven de kalender.
-    const top=x.events.filter(e=>e.allDay||night(e)).map(e=>'<i class="'+e.tone+'" title="'+esc(e.title)+'">'+(e.allDay?'':'tot '+hm(e.to)+' ')+esc(e.title)+'</i>');
+    const top=x.events.filter(e=>e.allDay||night(e)).map(e=>btn(e.act,(e.allDay?'':'tot '+hm(e.to)+' ')+esc(e.title),e.tone,e.title));
     return {...x,past:x.date<now,top,rows:lanes([...x.events.filter(e=>!e.allDay&&!night(e)),...x.tasks??[]].sort((a,b)=>a.from-b.from||b.to-a.to))};
   });
-  const rows=all.flatMap(x=>x.rows),start=Math.min(8,...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(22,...rows.map(r=>Math.ceil(r.to/60))),size=36,top=Math.min(2,Math.max(...all.map(x=>x.top.length)));
-  const y=m=>Math.round((m-start*60)*size/60);
-  const block=r=>{
-    const height=Math.max(20,y(r.to)-y(r.from)-2),css='style="top:'+y(r.from)+'px;height:'+height+'px;left:'+100*r.lane/r.lanes+'%;width:calc('+100/r.lanes+'% - 2px)" title="'+esc(r.title)+' · '+hm(r.from)+'–'+hm(r.to)+(r.state?' · '+weekState[r.state].toLowerCase()+' · '+esc(r.text):r.title===r.name?'':' · '+esc(r.name))+'"';
-    const text='<b>'+esc(r.title)+'</b>'+(height>=40?'<time>'+hm(r.from)+(height>=56?'–'+(r.to===1440?'24.00':hm(r.to)):'')+'</time>':'')+(height>=76&&!r.state&&r.title!==r.name?'<sub>'+esc(r.name)+'</sub>':'');
-    const cls='block '+r.tone+(height<40?' flat':'')+(r.lanes>1?' narrow':'');
-    return tripMarks(r,y)+btn(r.act,text,cls+(r.state?' mine '+r.state+(r.clash?' clash':''):' ev'),'',css);
+  const rows=all.flatMap(x=>x.rows),start=Math.min(from,...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(to,...rows.map(r=>Math.ceil(r.to/60))),top=Math.min(2,Math.max(...all.map(x=>x.top.length)));
+  const room=fit-62-top*20,size=fit?Math.max(18,Math.floor(room/(stop-start))):36,high=Math.max(room,(stop-start)*size);
+  const y=m=>Math.round((m-start*60)*size/60),mobile=phone();
+  const block=(r,day)=>{
+    const height=Math.max(16,y(r.to)-y(r.from)-2),css='style="top:'+y(r.from)+'px;height:'+height+'px;left:'+100*r.lane/r.lanes+'%;width:calc('+100/r.lanes+'% - 2px)" title="'+esc(r.title)+' · '+hm(r.from)+'–'+hm(r.to)+(r.state?' · '+weekState[r.state].toLowerCase()+' · '+esc(r.text):r.title===r.name?'':' · '+esc(r.name))+'"';
+    // De titel krijgt precies zoveel regels als er passen. Op een telefoon is er geen ruimte voor de tijd.
+    const lines=Math.max(1,Math.floor(mobile?(height-4)/12:(height-(height>=34?24:8))/15.6));
+    const text='<b style="--lines:'+lines+'">'+esc(r.title)+'</b>'+(height>=34?'<time>'+hm(r.from)+(height>=48&&r.lanes===1?'–'+(r.to===1440?'24.00':hm(r.to)):'')+'</time>':'')+(height>=76&&!r.state&&r.title!==r.name?'<sub>'+esc(r.name)+'</sub>':'');
+    // 'can' kun je verplaatsen, 'size' ook korter of langer maken.
+    const can=r.state?r.state==='done'?'':' can':r.fixed||r.first!==day?'':r.last===day?' can size':' can';
+    return tripMarks(r,y)+btn(r.act,text,'block '+r.tone+(height<34?' flat':'')+(height<22?' tiny':'')+(r.lanes>1?' narrow':'')+can+(r.act===dragAct?' saving':'')+(r.state?' mine '+r.state+(r.clash?' clash':''):' ev'),'',css);
   };
-  return '<div class="weekGrid" style="--rows:'+(stop-start)+';--size:'+size+'px;--top:'+top+'"><div class="hours">'+Array.from({length:stop-start+1},(_,i)=>'<span style="top:'+i*size+'px">'+String(start+i).padStart(2,'0')+'<em>.00</em></span>').join('')+'</div>'+
-    all.map(x=>'<div class="col'+(x.past?' past':'')+(x.date===now?' today':'')+'">'+x.head+'<div class="top">'+(x.top.length>2?x.top[0]+'<i>+'+(x.top.length-1)+' andere</i>':x.top.join(''))+'</div><div class="cells">'+x.rows.map(block).join('')+'</div></div>').join('')+'</div>';
+  const clockNow=minuteOf(Date.now()),line=clockNow>start*60&&clockNow<stop*60?'<div class="nowLine" style="top:'+y(clockNow)+'px"></div>':'';
+  return '<div class="weekGrid" data-from="'+start+'" data-to="'+stop+'" data-size="'+size+'" style="--size:'+size+'px;--top:'+top+';--high:'+high+'px"><div class="hours">'+Array.from({length:stop-start+1},(_,i)=>'<span style="top:'+i*size+'px">'+String(start+i).padStart(2,'0')+'<em>.00</em></span>').join('')+'</div>'+
+    all.map(x=>'<div class="col'+(x.past?' past':'')+(x.date===now?' today':'')+'" data-date="'+x.date+'">'+x.head+'<div class="top">'+(x.top.length>2?x.top[0]+'<i>+'+(x.top.length-1)+' andere</i>':x.top.join(''))+'</div><div class="cells">'+x.rows.map(r=>block(r,x.date)).join('')+(x.date===now?line:'')+'</div></div>').join('')+'</div>';
 }
-function weekCalendar(data,plan){
-  const schedule=knownSchedule(data.week);
-  if(!schedule)return '<section class="panel"><h3>Kalender</h3><p>'+(weekFailed?esc(weekFailed):'Agenda ophalen…')+'</p></section>';
-  if(!plan.known)return '<section class="panel"><h3>Kalender</h3><p>'+(schedule.sources.length?'Je agenda is nu niet bereikbaar. Je kunt je doelen wel alvast kiezen.':'Koppel je agenda. Dan verdeelt Atlas je challenges over je vrije tijd.')+'</p>'+(demo?'':btn('page:agendas',icon('calendar')+'Agenda’s beheren','soft'))+'</section>'+todoPanel(data,weekItems(data,schedule,plan));
-  const items=weekItems(data,schedule,plan),tasks=items.filter(x=>x.kind==='task'&&x.from!=null&&x.state!=='done');
-  const grid=weekRaster(data.days.map(x=>({date:x.date,head:'<header>'+dayHead(x.date)+'<sub>'+(x.busy?hours(x.busy):'vrij')+'</sub></header>',events:eventsOf(schedule,x.date),tasks:tasks.filter(t=>t.date===x.date)})),data.now);
+// De lijn van nu schuift elke minuut mee.
+setInterval(()=>{
+  const el=document.querySelector('.weekGrid .nowLine'),grid=el?.closest('.weekGrid');
+  if(grid)el.style.top=Math.round((minuteOf(Date.now())-grid.dataset.from*60)*grid.dataset.size/60)+'px';
+},60000);
+
+// Vanaf deze breedte passen de kalender en je lijst naast elkaar. Smaller kies je met tabbladen.
+const roomy=()=>matchMedia('(min-width:1100px)').matches;
+const weekTab=()=>{const v=pref('weektab');return ['grid','todo','goals'].includes(v)?v:'grid';};
+let weekDays=null;
+function weekCalendar(data,plan,items){
+  const schedule=knownSchedule(data.week);weekDays=null;
+  if(!schedule)return '<section class="panel weekCal"><h3>Kalender</h3><p>'+(weekFailed?esc(weekFailed):'Agenda ophalen…')+'</p></section>';
+  if(!plan.known)return '<section class="panel weekCal"><h3>Kalender</h3><p>'+(schedule.sources.length?'Je agenda is nu niet bereikbaar. Je kunt je doelen wel alvast kiezen.':'Koppel je agenda. Dan verdeelt Atlas je challenges over je vrije tijd.')+'</p>'+(demo?'':btn('page:agendas',icon('calendar')+'Agenda’s beheren','soft'))+'</section>';
+  const tasks=items.filter(x=>x.kind==='task'&&x.from!=null&&x.state!=='done');
+  weekDays=data.days.map(x=>({date:x.date,head:'<header title="'+(x.busy?hours(x.busy)+' aan afspraken':'geen afspraken')+'">'+dayHead(x.date)+'</header>',events:eventsOf(schedule,x.date),tasks:tasks.filter(t=>t.date===x.date)}));
   const blind=schedule.sources.filter(s=>s.blind&&s.events.length).length;
-  const hint=blind&&!demo?'<div class="hint"><p>Google geeft van '+(blind===1?'één agenda':blind+' agenda’s')+' alleen bezette tijden door. Daarom zie je de naam van de agenda in plaats van de afspraak.</p>'+btn('planning-on',icon('calendar')+'Afspraaktitels tonen','soft')+'</div>':'';
-  return '<section class="panel weekCal"><h3>Je week in kleur<span class="legendRow"><small><i class="key mine"></i>Voorstel</small><small><i class="key booked"></i>Gepland</small></span></h3>'+weekLegend(items)+hint+grid+
-    (plan.short?'<p class="gap">'+(plan.short===1?'Eén challenge past':plan.short+' challenges passen')+' niet in je vrije tijd, met de reistijd erbij. Kies een lichtere modus of plan die zelf op Vandaag.</p>':'')+'</section>'+todoPanel(data,items);
+  const foot=(plan.short?'<p>'+(plan.short===1?'Eén challenge past':plan.short+' challenges passen')+' niet in je vrije tijd, met de reistijd erbij. Kies een lichtere modus of plan die zelf op Vandaag.</p>':'')+
+    (blind&&!demo?'<p>Google geeft van '+(blind===1?'één agenda':blind+' agenda’s')+' alleen bezette tijden door.</p>'+btn('planning-on',icon('calendar')+'Afspraaktitels tonen','ghost'):'')+planningState(state.planning);
+  return '<section class="panel weekCal"><div class="planBar"><div class="chipRow">'+weekLegend(items)+'</div><span class="legendRow"><small><i class="key mine"></i>Voorstel</small><small><i class="key booked"></i>Gepland</small></span></div><div class="gridBox" id="weekBox"></div>'+(foot?'<div class="gridFoot">'+foot+'</div>':'')+'</section>';
+}
+// De hoogte is pas bekend als de pagina staat. Daarom komt het raster er als laatste in.
+function weekDraw(){
+  const box=$('#weekBox');
+  if(box&&weekDays)box.innerHTML=weekRaster(weekDays,state.now,{fit:box.clientHeight,from:7,to:23});
+}
+const weekGoals=goals=>'<section class="panel weekGoals"><h3>Weekdoelen<small>minimum · doel · maximum</small></h3>'+goals.map(([r,n])=>'<div class="weekGoal '+skillClass(r.skill)+'"><span><b>'+esc(r.label)+'</b><sub><i class="dot"></i>'+esc(r.skill)+(r.count?' · '+r.count+' gedaan':'')+'</sub></span>'+
+  '<small class="mono">'+Math.min(n,r.goals.recovery)+' · <b>'+n+'</b> · '+Math.max(n,r.goals.push)+'</small><span class="stepper">'+btn('week-goal:'+r.id+'|-1',icon('minus'),'small','Minder '+r.label,n<1?'disabled':'')+btn('week-goal:'+r.id+'|1',icon('plus'),'small','Meer '+r.label,n>6?'disabled':'')+'</span></div>').join('')+'</section>';
+// Wat er nog te bevestigen is. Staat je week al klaar, dan blijft het label leeg.
+function weekTodo(data){
+  const mode=weekMode(data),count=weekIdeas(data).list.length,same=data.choice===mode&&data.routines.every(r=>weekTarget(data,r)===r.target);
+  return {mode,label:same&&!count?'':same?(count===1?'Voorstel inplannen':count+' voorstellen inplannen'):'Weekplan accepteren'};
+}
+// Alles over je modus zit achter de pil: de keuze, wat het oplevert en waarom Atlas dit voorstelt.
+function weekModes(){
+  const data=pageData.week,{mode,label}=weekTodo(data),total=f=>num(data.routines.reduce((n,r)=>n+f(r)*r.xp,0));
+  show('Weekmodus','<div class="modeRows">'+Object.entries(choiceName).map(([k,name])=>btn('week-mode:'+k,'<span><b>'+name+'</b>'+(k===mode?'<sub>'+choiceText[k]+'</sub>':'')+'</span>'+(data.choice===k?'<span class="tag good">Gekozen</span>':data.proposal.mode===k?'<span class="tag">Voorstel</span>':''),'','',pressed(k===mode))).join('')+'</div>'+
+    '<h3>Verwachte XP</h3><div class="modeXp">'+[['Minimum',r=>Math.min(weekTarget(data,r),r.goals.recovery)],['Doel',r=>weekTarget(data,r)],['Al verdiend',r=>r.count]].map(([name,f])=>'<span><sub>'+name+'</sub><b class="mono">'+total(f)+'</b></span>').join('')+'</div>'+
+    '<h3>Waarom dit voorstel</h3><p>'+esc(data.proposal.reasons.join(' '))+'</p><p class="quiet">Je verliest nooit XP bij ziekte of rust. Wat je mist, schuift niet door naar de volgende week.</p><div class="actions">'+
+    (label?btn('week-accept',label,'primary'):'<span class="tag good">'+icon('check')+'Je weekplan staat klaar</span>')+(data.choice?btn('week-auto','Keuze wissen','ghost'):'')+'</div>');
 }
 function weekPage(){
-  const week=planWeek(),now=mondayOf(state.now),data=pageData.week;
-  const top='<div class="modulebar weekTop">'+choose('week-pick',[[now,'Deze week'],[dayadd(now,7),'Volgende week']],week)+btn('event-new:'+(week>now?week:state.now),icon('plus')+'Er komt iets tussen','soft')+'</div>';
-  if(data?.week!==week)return top+waiting;
-  const mode=weekMode(data),plan=weekIdeas(data),goals=data.routines.map(r=>[r,weekTarget(data,r)]);
-  const same=data.choice===mode&&goals.every(([r,n])=>n===r.target),total=f=>data.routines.reduce((n,r)=>n+f(r)*r.xp,0);
-  const modes='<section class="panel weekModes"><h3>Weekmodus'+(data.choice?'<span class="tag good">'+choiceName[data.choice]+' geaccepteerd</span>':'<span class="tag">Atlas stelt '+choiceName[data.proposal.mode]+' voor</span>')+'</h3>'+choose('week-mode',Object.entries(choiceName),mode)+'<p class="gap">'+choiceText[mode]+'</p></section>';
-  const count=plan.list.length,label=same&&count?(count===1?'Voorstel inplannen':count+' voorstellen inplannen'):'Weekplan accepteren';
-  const say='<section class="panel atlas"><div class="atlasHead">'+orb+'<div><b>Atlas over week '+weekNumber(week)+'</b><sub>Vaste regels, op basis van je agenda, slaap en vorige week</sub></div></div><p class="say">'+esc(data.proposal.reasons.join(' '))+'</p><div class="actions">'+
-    (same&&!count?'<span class="tag good">'+icon('check')+'Je weekplan staat klaar</span>':btn('week-accept',label,'primary go'))+(data.choice?btn('week-auto','Keuze wissen','ghost'):'')+planningState(state.planning)+'</div></section>';
-  const goalRows='<section class="panel weekGoals"><h3>Weekdoelen<small>minimum · doel · maximum</small></h3>'+goals.map(([r,n])=>'<div class="weekGoal '+skillClass(r.skill)+'"><span><b>'+esc(r.label)+'</b><sub><i class="dot"></i>'+esc(r.skill)+(r.count?' · '+r.count+' gedaan':'')+'</sub></span>'+
-    '<small class="mono">'+Math.min(n,r.goals.recovery)+' · <b>'+n+'</b> · '+Math.max(n,r.goals.push)+'</small><span class="stepper">'+btn('week-goal:'+r.id+'|-1',icon('minus'),'small','Minder '+r.label,n<1?'disabled':'')+btn('week-goal:'+r.id+'|1',icon('plus'),'small','Meer '+r.label,n>6?'disabled':'')+'</span></div>').join('')+'</section>';
-  const xp='<section class="panel"><h3>Verwachte XP</h3>'+line('Minimum',num(total(r=>Math.min(weekTarget(data,r),r.goals.recovery))))+line('Doel',num(total(r=>weekTarget(data,r))))+line('Al verdiend met challenges',num(total(r=>r.count)))+
-    '<p class="gap">Je verliest nooit XP bij ziekte of rust. Wat je mist, schuift niet door naar de volgende week.</p></section>';
-  return top+modes+'<div class="weekLayout">'+say+weekCalendar(data,plan)+'<div class="stack">'+goalRows+xp+'</div></div>';
+  const week=planWeek(),now=mondayOf(state.now),data=pageData.week,wide=roomy(),tab=weekTab(),mobile=phone();
+  const weeks=choose('week-pick',[[now,'Deze week'],[dayadd(now,7),wide?'Volgende week':'Volgende']],week);
+  if(data?.week!==week)return '<div class="weekTop">'+weeks+'</div>'+waiting;
+  const {mode,label}=weekTodo(data),plan=weekIdeas(data),schedule=knownSchedule(week),items=schedule?weekItems(data,schedule,plan):[];
+  const pill=btn('week-modes',icon(data.choice===mode?'check':'spark')+choiceName[mode]+icon('down'),'chip modePill'+(data.choice===mode?' set':''),'Weekmodus '+choiceName[mode]+(data.choice===mode?', gekozen':', nog niet geaccepteerd'));
+  const accept=label?btn('week-accept',label,'primary go'):'',tabs=side=>choose('week-tab',[...(side?[]:[['grid','Week']]),['todo','Te doen'],['goals','Doelen']],side&&tab==='grid'?'todo':tab);
+  const list=()=>tab==='goals'?weekGoals(data.routines.map(r=>[r,weekTarget(data,r)])):schedule?todoPanel(data,items):waiting;
+  const body=wide?weekCalendar(data,plan,items)+'<div class="weekSide">'+tabs(true)+list()+'</div>':tab==='grid'?weekCalendar(data,plan,items):list();
+  return '<div class="weekTop">'+weeks+pill+(wide?'':tabs(false))+(mobile?'':'<span class="push">'+(accept||'<span class="tag good">'+icon('check')+'Je weekplan staat klaar</span>')+'</span>')+'</div>'+
+    '<div class="weekLayout'+(wide?' wide':'')+(tab==='grid'||!mobile?' fill':'')+'">'+body+'</div>'+(mobile&&accept?'<div class="weekEnd">'+accept+'</div>':'');
 }
 async function weekLoad(){
+  weekDraw();
   const week=planWeek(),had=knownSchedule(week);
   try{
     const data=await getSchedule(week);
-    if(data!==had&&page==='week'&&planWeek()===week){weekFailed='';render(false);}
+    if(data!==had&&!drag?.on&&page==='week'&&planWeek()===week){weekFailed='';render(false);}
   }catch(e){if(page==='week'&&weekFailed!==e.message){weekFailed=e.message;render(false);}}
 }
 function weekIdea(key){
@@ -193,6 +225,8 @@ Object.assign(handlers,{
     const data=pageData.week,d=weekDraft();
     if(m==='custom')d.goals=Object.fromEntries(data.routines.map(r=>[r.id,weekTarget(data,r)]));
     d.mode=m;d.removed.clear();d.moved={};render(false);
+    // Het venster blijft open, zodat je modi kunt vergelijken.
+    if(modal.open){weekModes();modal.querySelector('[aria-pressed=true]')?.focus();}
   },
   'week-goal'(arg){
     // Een doel aanpassen maakt er een eigen week van.
@@ -200,6 +234,8 @@ Object.assign(handlers,{
     goals[id]=Math.max(0,Math.min(7,goals[id]+Number(step)));
     Object.assign(weekDraft(),{mode:'custom',goals});render(false);
   },
+  'week-modes':weekModes,
+  'week-tab'(v){set('weektab',v);render(false);},
   'week-idea':weekIdea,'week-item':weekItem,
   'week-sort'(v){set('weeksort',v);render(false);},
   'week-done'(arg){return weekChoice(arg,'done','Voltooid');},

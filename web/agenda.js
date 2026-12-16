@@ -91,67 +91,106 @@ const clock=t=>new Date(t).toLocaleTimeString('nl-NL',{timeZone:'Europe/Amsterda
 const span=e=>({first:e.dayStart||isoDay(e.start),last:e.dayEnd?dayadd(e.dayEnd,-1):isoDay(Math.max(e.start,e.end-1))});
 // Elke agenda houdt overal dezelfde kleur.
 const toneOf=i=>'tone'+i%8;
-let plannerData,plannerSelected='';
+let plannerData=null,plannerSelected='',plannerSource='',plannerShown='';
 const plannerView=()=>pref('plannerview')==='list'?'list':'week';
+// Onder deze breedte is het een telefoon of smalle tablet.
+const phone=()=>matchMedia('(max-width:899px)').matches;
+const weekSpan=w=>'Week '+weekNumber(w)+' · '+(w.slice(0,7)===dayadd(w,6).slice(0,7)?Number(w.slice(8)):shortDate(w))+' tot en met '+shortDate(dayadd(w,6));
+function plannerNav(){
+  const monday=state.daily.week.week,short=d=>date(d,{day:'numeric',month:'short'});
+  return '<div class="dayNav actions">'+small('week-shift:-7','left','Vorige week')+btn('date',short(monday)+' – '+short(dayadd(monday,6)),'soft range','Kies een dag')+small('week-shift:7','right','Volgende week')+
+    (monday===mondayOf(state.now)?'':btn('pick:'+state.now,'Vandaag','ghost'))+'</div>';
+}
 function plannerPage(){
   plannerData=null;plannerSelected='';
-  const monday=state.daily.week.week;
-  const stamp=d=>date(d,{day:'numeric',month:'short'});
-  return '<section class="panel planner"><div class="planTools"><div class="switches">'+
-    small('week-shift:-7','left','Vorige week')+btn('date',stamp(monday)+' – '+stamp(dayadd(monday,6)),'soft')+
-    small('week-shift:7','right','Volgende week')+btn('pick:'+state.now,'Vandaag','soft')+'</div>'+
-    '<div class="switches">'+btn('event-new:'+(state.daily.day>=state.now?state.daily.day:''),icon('plus')+' Afspraak','soft')+(demo?'':btn('page:agendas',icon('gear')+' Beheren','soft'))+'</div></div><div id="plannerBody" role="status">Week ophalen…</div></section>';
+  const view=plannerView();
+  return '<section class="panel planner'+(view==='list'?' list':'')+(view==='week'||!phone()?' fill':'')+'"><div class="planBar"><div class="chipRow" id="planChips"></div><div class="actions">'+
+    choose('planner-view',[['week',icon('week')+'<span>Week</span>'],['list',icon('list')+'<span>Lijst</span>']],view)+(demo?'':small('page:agendas','gear','Agenda’s beheren'))+'</div></div><div id="planDays"></div><div id="planRows"></div></section>';
 }
 async function plannerLoad(){
-  const target=$('#plannerBody'),monday=state.daily.week.week;
+  const target=$('#planDays'),monday=state.daily.week.week,known=knownSchedule(monday);
+  // Eerst wat al bekend is. Zo verspringt er niets als je week wordt ververst.
+  if(known)plannerFill(known);
+  else if(plannerView()==='week')target.innerHTML=plannerRaster({sources:[]},'wait');
+  else target.textContent='Week ophalen…';
   try{
     const reply=await getSchedule(monday);
-    if(!target.isConnected)return;
-    const days=Array.from({length:7},(_,i)=>dayadd(monday,i));
-    const rows=reply.sources.flatMap((s,i)=>s.events.map(e=>({...e,index:i,
-      ...span(e)}))).sort((a,b)=>a.start-b.start);
-    plannerData={...reply,days,rows};
-    if(!reply.sources.length){
-      target.innerHTML='<h3>Voeg je eerste agenda toe</h3><p>Koppel Google of plak een iCal-link om hier je afspraken te zien.</p>'+btn('page:agendas','Agenda’s beheren','primary');
-      return;
-    }
-    target.innerHTML='<p class="planSum">'+reply.sources.length+' agenda’s · '+rows.length+' afspraken deze week · '+reply.sources.filter(s=>s.busy).length+' tellen mee voor je planning</p><div class="planFilter"><select aria-label="Filter op agenda" id="planSource"><option value="">Alle agenda’s</option>'+
-      reply.sources.map((s,i)=>'<option value="'+i+'">'+esc(s.name)+' ('+(s.failed?'fout':s.events.length)+')</option>').join('')+'</select>'+choose('planner-view',[['week','Naast elkaar'],['list','Lijst']],plannerView())+'</div><div id="planDays"></div><div id="planRows"></div>'+
-      reply.warnings.map(x=>'<p class="planWarning">'+esc(x)+'</p>').join('')+(reply.warnings.length?btn('source:calendar','Google koppelen','soft'):'');
-    $('#planSource').onchange=()=>plannerDay(plannerSelected);
-    plannerDay('');
-  }catch(e){target.textContent=e.message;}
+    if(target.isConnected&&reply!==known)plannerFill(reply);
+  }catch(e){if(target.isConnected&&!known)target.innerHTML='<p class="gap">'+esc(e.message)+'</p>';else if(target.isConnected)toast(e.message);}
 }
-function plannerDay(day){
-  if(!plannerData)return;
-  plannerSelected=day==='all'?'':day;
-  const {sources,days,rows,warnings}=plannerData;
-  const source=$('#planSource').value;
-  const byDay=days.map(d=>rows.filter(r=>(source===''||String(r.index)===source)&&r.first<=d&&r.last>=d));
-  const week=plannerView()==='week',go=d=>'planner-day:'+(d===plannerSelected?'all':d),count=n=>n?n+(n===1?' afspraak':' afspraken'):'vrij';
-  $('#planDays').className=week?'':'week';
-  if(week){
+function plannerFill(reply){
+  // Tijdens het slepen blijft het raster staan. Daarna staat de nieuwe stand er alsnog.
+  if(drag?.on){setTimeout(()=>{if(page==='planner'&&$('#planDays'))plannerFill(reply);},400);return;}
+  const monday=state.daily.week.week,days=Array.from({length:7},(_,i)=>dayadd(monday,i));
+  const rows=reply.sources.flatMap((s,i)=>s.events.map(e=>({...e,index:i,...span(e)}))).filter(e=>e.last>=days[0]&&e.first<=days[6]).sort((a,b)=>a.start-b.start);
+  plannerData={...reply,reply,days,rows};
+  if(!reply.sources.length){
+    $('#planDays').innerHTML='<h3>Voeg je eerste agenda toe</h3><p>Koppel Google of plak een iCal-link om hier je afspraken te zien.</p>'+btn('page:agendas','Agenda’s beheren','primary');
+    return;
+  }
+  plannerDraw();
+}
+// Legenda en filter in één: elke agenda met zijn kleur en uren. Nog een keer tikken toont weer alles.
+function plannerChips(){
+  const {sources,rows,warnings}=plannerData;
+  if(!sources.some(s=>s.id===plannerSource))plannerSource='';
+  return sources.map((s,i)=>{
+    const mine=rows.filter(e=>e.index===i),sum=mine.reduce((n,e)=>n+(e.allDay?0:Math.round((e.end-e.start)/60000)),0);
+    return btn('planner-source:'+s.id,'<i class="dot"></i>'+esc(s.name)+'<b>'+(s.failed?'fout':sum?hours(sum):mine.length+'×')+'</b>','chip '+toneOf(i)+(plannerSource&&plannerSource!==s.id?' dim':''),'',pressed(plannerSource===s.id));
+  }).join('')+(warnings?.length?btn('planner-notes',warnings.length===1?'1 melding':warnings.length+' meldingen','chip warn'):'');
+}
+const plannerOn=e=>!plannerSource||plannerData.sources[e.index].id===plannerSource;
+const plannerRows=d=>plannerData.rows.filter(r=>plannerOn(r)&&r.first<=d&&r.last>=d);
+const countText=n=>n?n+(n===1?' afspraak':' afspraken'):'geen afspraken';
+function plannerRaster(data,cls=''){
+  const monday=state.daily.week.week,box=$('#planDays');box.className='gridBox'+(cls?' '+cls:plannerShown===monday?'':' enter');
+  if(!cls)plannerShown=monday;
+  return weekRaster(Array.from({length:7},(_,i)=>dayadd(monday,i)).map(d=>({date:d,head:btn('planner-day:'+d,dayHead(d),'head',date(d,{weekday:'long',day:'numeric',month:'long'})+(plannerData?' · '+countText(plannerRows(d).length):'')),events:eventsOf(data,d)})),state.now,{fit:box.clientHeight,from:7,to:23});
+}
+function plannerDraw(){
+  if(!plannerData?.sources.length||!$('#planDays'))return;
+  const {sources,days}=plannerData;
+  $('#planChips').innerHTML=plannerChips();
+  if(plannerView()==='week'){
+    $('#planRows').innerHTML='';
     // Het filter laat alleen afspraken weg, zodat elke agenda zijn eigen kleur houdt.
-    const shown={sources:sources.map((s,i)=>source===''||String(i)===source?s:{...s,events:[]})};
-    $('#planDays').innerHTML=weekLegend(rows.filter(e=>source===''||String(e.index)===source).map(e=>({kind:'event',group:sources[e.index].name,tone:toneOf(e.index),minutes:e.allDay?0:Math.round((e.end-e.start)/60000)})))+
-      weekRaster(days.map((d,i)=>({date:d,head:btn(go(d),dayHead(d)+'<sub>'+count(byDay[i].length)+'</sub>','head'+(d===plannerSelected?' chosen':''),date(d,{weekday:'long',day:'numeric',month:'long'})+' · '+count(byDay[i].length),pressed(d===plannerSelected)),events:eventsOf(shown,d)})),state.now);
-  }else $('#planDays').innerHTML=days.map((d,i)=>btn(go(d),date(d,{weekday:'short'})+'<b>'+Number(d.slice(8))+'</b><i>'+
-    [...new Set(byDay[i].map(e=>e.index))].slice(0,4).map(n=>'<em class="dot '+toneOf(n)+'"></em>').join('')+'</i>',
-    d===plannerSelected?'chosen':d===state.now?'today':'',date(d,{weekday:'long',day:'numeric',month:'long'})+' · '+byDay[i].length)).join('');
-  $('#planRows').innerHTML=days.map((d,i)=>{
-    if(plannerSelected?plannerSelected!==d:week||!byDay[i].length)return '';
-    return '<div class="planDay"><h3>'+(d===state.now?'Vandaag · ':'')+date(d,{weekday:'long',day:'numeric',month:'long'})+'</h3>'+
-      byDay[i].map(e=>{
-        const s=sources[e.index],when=e.allDay?'Hele dag':(d>e.first?'00.00':clock(e.start))+' – '+(d<e.last?'24.00':clock(e.end));
-        return btn(eventAct(s.id,e),'<time>'+when+'</time><span><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Telt niet mee')+(e.free?' · Vrij':'')+(s.trip&&!e.allDay?' · '+duration(s.trip)+' reizen':'')+'</sub></span>'+icon(eventLock(s,e)?'right':'edit'),'planEvent '+toneOf(e.index));
-      }).join('')+(byDay[i].length?'':'<p>Geen afspraken gevonden voor deze dag.</p>')+'</div>';
-  }).join('')||(week&&byDay.some(x=>x.length)?'':'<p>'+(sources.some(s=>s.failed)?'Agenda deels onbereikbaar. Controleer de meldingen hieronder.':'Geen afspraken gevonden voor deze week.')+'</p>');
+    $('#planDays').innerHTML=plannerRaster({sources:sources.map(s=>!plannerSource||s.id===plannerSource?s:{...s,events:[]})});
+    return;
+  }
+  $('#planDays').className='week';
+  $('#planDays').innerHTML=days.map(d=>{
+    const list=plannerRows(d);
+    return btn('planner-day:'+d,date(d,{weekday:'short'})+'<b>'+Number(d.slice(8))+'</b><i>'+[...new Set(list.map(e=>e.index))].slice(0,4).map(n=>'<em class="dot '+toneOf(n)+'"></em>').join('')+'</i>',
+      d===plannerSelected?'chosen':d===state.now?'today':'',date(d,{weekday:'long',day:'numeric',month:'long'})+' · '+countText(list.length));
+  }).join('');
+  $('#planRows').innerHTML=days.filter(d=>plannerSelected?plannerSelected===d:plannerRows(d).length).map(d=>'<div class="planDay"><h3>'+(d===state.now?'Vandaag · ':'')+date(d,{weekday:'long',day:'numeric',month:'long'})+'</h3>'+dayList(d)+'</div>').join('')||
+    '<p class="gap">'+(sources.some(s=>s.failed)?'Agenda deels onbereikbaar. Bekijk de meldingen hierboven.':'Geen afspraken gevonden voor deze week.')+'</p>';
 }
-handlers['planner-view']=v=>{
-  set('plannerview',v);plannerSelected='';
-  for(const b of document.querySelectorAll('[data-act^="planner-view:"]'))b.setAttribute('aria-pressed',b.dataset.act.endsWith(v));
-  plannerDay('');
-};
+const dayList=d=>plannerRows(d).map(e=>{
+  const s=plannerData.sources[e.index],when=e.allDay?'Hele dag':(d>e.first?'00.00':clock(e.start))+' – '+(d<e.last?'24.00':clock(e.end));
+  return btn(eventAct(s.id,e),'<time>'+when+'</time><span><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Telt niet mee')+(e.free?' · Vrij':'')+(s.trip&&!e.allDay?' · '+duration(s.trip)+' reizen':'')+'</sub></span>'+icon(eventLock(s,e)?'right':'edit'),'planEvent '+toneOf(e.index));
+}).join('')||'<p>Geen afspraken gevonden voor deze dag.</p>';
+Object.assign(handlers,{
+  'planner-view'(v){set('plannerview',v);render(false);},
+  'planner-source'(id){plannerSource=plannerSource===id?'':id;plannerDraw();},
+  'planner-day'(d){
+    if(!plannerData)return;
+    if(plannerView()==='list'){plannerSelected=plannerSelected===d?'':d;plannerDraw();return;}
+    show(cap(date(d,{weekday:'long',day:'numeric',month:'long'})),dayList(d)+'<div class="actions">'+(d>=state.now?btn('event-new:'+d,icon('plus')+'Afspraak','soft'):'')+btn('planner-open:'+d,'Naar deze dag','ghost')+'</div>');
+  },
+  'planner-open'(d){page='home';return goDay(d);},
+  'planner-notes'(){show('Meldingen',plannerData.warnings.map(x=>'<p class="planWarning">'+esc(x)+'</p>').join('')+'<div class="actions">'+btn('source:calendar','Google koppelen','soft')+'</div>');}
+});
+// Past het raster aan als je venster van grootte verandert.
+let fitAsked=0;
+addEventListener('resize',()=>{
+  clearTimeout(fitAsked);
+  fitAsked=setTimeout(()=>{
+    if(!state||drag?.on||!['planner','week'].includes(page))return;
+    const fills=Boolean(document.querySelector('main>.fill'));
+    if(page==='planner'&&fills===(plannerView()==='week'||!phone()))plannerDraw();else render(false);
+  },80);
+});
 
 // Vandaag en de weekagenda delen één aanvraag van twee minuten. Afspraakteksten worden nooit opgeslagen.
 const weekAsked=new Map(),weekSeen=new Map();

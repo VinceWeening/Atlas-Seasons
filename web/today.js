@@ -15,7 +15,7 @@ function dayEvents(d){
   return data&&eventsOf(data,d);
 }
 function eventsOf(data,d){
-  return data.sources.flatMap((s,i)=>s.events.map(e=>({...e,...span(e),title:e.title||s.name,name:s.name,busy:s.busy&&!e.free,tone:toneOf(i),act:eventAct(s.id,e),trip:e.kind==='rest'?0:s.trip||0})))
+  return data.sources.flatMap((s,i)=>s.events.map(e=>({...e,...span(e),title:e.title||s.name,name:s.name,busy:s.busy&&!e.free,tone:toneOf(i),act:eventAct(s.id,e),fixed:Boolean(e.allDay||e.kind==='rest'||eventLock(s,e)),trip:e.kind==='rest'?0:s.trip||0})))
     .filter(e=>e.first<=d&&e.last>=d)
     .map(e=>({...e,from:e.allDay||e.first<d?0:minuteOf(e.start),to:e.allDay||e.last>d?1440:minuteOf(e.end)||1440,
       before:e.allDay||e.first<d?0:e.trip,after:e.allDay||e.last>d?0:e.trip}))

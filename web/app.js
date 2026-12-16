@@ -110,12 +110,14 @@ function sidebar(){
     '<div class="asideend">'+btn('page:user',ring(g.into/g.need,initials())+'<div>'+esc(display())+'<sub>Level '+g.level+' · '+esc(g.rank)+'</sub></div>','account')+(demo?'':small('logout','logout','Afmelden'))+'</div></aside>';
 }
 function heading(){
-  const d=state.daily.day,s=state.game.season,today=d===state.now;
+  const d=state.daily.day,s=state.game.season,today=d===state.now,s0=state.daily.week.week;
   const title=page==='home'&&!today?longDate(d):pages[page][0];
   const sub=page==='home'?(today?longDate(d)+' · week ':'Week ')+weekNumber(d)+' · dag '+s.day+' van '+s.days:
-    page==='quest'?questSub():page==='medals'?state.game.won+' van '+state.game.total+' verzameld':page==='skills'?'Levels tellen over alle seizoenen':page==='chart'?esc(s.name):page==='planner'?'Je week in één overzicht':page==='week'?'Week '+weekNumber(planWeek())+' · '+shortDate(planWeek())+' tot en met '+shortDate(dayadd(planWeek(),6)):page==='recap'?'Terugkijken op je weken, maanden en seizoenen':'';
-  const left=page==='home'?'<div class="dayNav actions">'+small('shift:-1','left','Vorige dag')+(today?'':btn('pick:'+state.now,'Vandaag','ghost'))+small('shift:1','right','Volgende dag')+'</div>':'';
+    page==='quest'?questSub():page==='medals'?state.game.won+' van '+state.game.total+' verzameld':page==='skills'?'Levels tellen over alle seizoenen':page==='chart'?esc(s.name):page==='planner'?weekSpan(s0):page==='week'?weekSpan(planWeek()):page==='recap'?'Terugkijken op je weken, maanden en seizoenen':'';
+  const left=page==='home'?'<div class="dayNav actions">'+small('shift:-1','left','Vorige dag')+(today?'':btn('pick:'+state.now,'Vandaag','ghost'))+small('shift:1','right','Volgende dag')+'</div>':page==='planner'?plannerNav():'';
   const right=page==='home'?btn('new',icon('plus')+'<span>Nieuw</span>','soft new','Nieuw'):
+    page==='planner'?btn('event-new:'+(d>=state.now?d:''),icon('plus')+'<span>Afspraak</span>','soft new','Afspraak toevoegen'):
+    page==='week'?btn('event-new:'+(planWeek()>state.now?planWeek():state.now),icon('plus')+'<span>Er komt iets tussen</span>','soft new','Er komt iets tussen'):
     page==='quest'?btn('quest-edit:new',icon('plus')+'<span>Eigen challenge</span>','soft new','Eigen challenge'):
     page==='link'&&!demo?btn('sync',icon('sync')+'<span>Vernieuwen</span>','soft new','Vernieuwen'):'';
   return '<header><div><div class="titleRow"><h1>'+esc(title)+'</h1>'+left+'</div>'+(sub?'<sub>'+sub+'</sub>':'')+'</div><div class="actions">'+right+'</div></header>';
@@ -202,7 +204,6 @@ async function action(a){
     case 'use-sensor':return useSensor(arg);
     case 'health-detail':return healthDetail(arg);
     case 'week-shift':chosen=dayadd(d.day,Number(arg));await load();return;
-    case 'planner-day':plannerDay(arg);return;
     case 'close':modal.close();return;
     case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);if(arg==='home'&&!demo)await load();return;
     case 'tailscale':if(await tailscale())await load();else toast('Dit Tailscale-account heeft geen toegang.');return;

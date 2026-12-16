@@ -106,3 +106,21 @@ test('Google: alleen losse afspraken in je eigen agenda zijn aan te passen',asyn
   assert.equal(log.length,0,'een geweigerde wijziging bereikt Google nooit');
   fail=403;await assert.rejects(change({title:'X'}),e=>e.status!==401&&/opnieuw/.test(e.message));
 });
+
+test('slepen: op hele kwartieren, binnen het raster en met dezelfde duur',()=>{
+  const dragTime=vm.runInNewContext(readFileSync(new URL('./web/drag.js',import.meta.url),'utf8').split('let drag=null')[0]+';dragTime');
+  const day=[420,1380],is=(x,from,to)=>assert.deepEqual({...x},{from,to});
+  // Een uur vastgepakt op 20 minuten na het begin.
+  is(dragTime({kind:'move',from:600,to:660},747,20,day),720,780);
+  is(dragTime({kind:'move',from:600,to:660},100,0,day),420,480);
+  is(dragTime({kind:'move',from:600,to:660},2000,0,day),1320,1380);
+  // Een rare begintijd komt op een heel kwartier, de duur blijft gelijk.
+  is(dragTime({kind:'move',from:610,to:665},640,0,day),645,700);
+  // Korter en langer, met minstens een kwartier over.
+  is(dragTime({kind:'to',from:600,to:660},722,0,day),600,720);
+  is(dragTime({kind:'to',from:600,to:660},300,0,day),600,615);
+  is(dragTime({kind:'from',from:600,to:660},900,0,day),645,660);
+  is(dragTime({kind:'from',from:600,to:660},100,0,day),420,660);
+  // Een nachtdienst loopt na middernacht door en mag dus laat beginnen.
+  is(dragTime({kind:'move',from:1320,to:1740},1500,0,day),1350,1770);
+});

@@ -11,7 +11,7 @@ import {add,between,monday} from './base.js';
 import {evidence,rewards,season,xpByEffort} from './rules.js';
 import {goalMetrics} from './season.js';
 
-export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','plan.js','events.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
+export const files=new Map([['/','index.html'],...['style.css','app.js','home.js','agenda.js','art.js','today.js','quests.js','season.js','player.js','plan.js','events.js','drag.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
 const types={html:'text/html',css:'text/css',js:'text/javascript',webmanifest:'application/manifest+json',png:'image/png',woff2:'font/woff2'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
