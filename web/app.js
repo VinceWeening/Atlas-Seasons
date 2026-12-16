@@ -47,10 +47,18 @@ async function tailscale(){
     sessionStorage.atlas=(await res.json()).id;return true;
   }catch{return false;}
 }
+// Geen antwoord, of een antwoord dat niet van Atlas komt.
+function offline(){
+  const tip=demo||localMode?'Staat het Atlas-venster op je pc nog open?':['127.0.0.1','localhost'].includes(location.hostname)?'Open Atlas-zima.cmd opnieuw op deze pc.':'Probeer het zo opnieuw.';
+  return Object.assign(Error('Geen verbinding met Atlas. '+tip),{offline:true});
+}
 async function api(path,body,retry=true){
-  const res=await fetch(path,{headers:{authorization:'Bearer '+(demo?'demo':sessionStorage.atlas||''),'content-type':'application/json'},
-    method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'error'});
-  const data=await res.json();
+  let res,data;
+  try{
+    res=await fetch(path,{headers:{authorization:'Bearer '+(demo?'demo':sessionStorage.atlas||''),'content-type':'application/json'},
+      method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'error'});
+    data=await res.json();
+  }catch{throw offline();}
   if(!res.ok){
     if(res.status===401){
       sessionStorage.removeItem('atlas');
@@ -279,4 +287,14 @@ document.addEventListener('submit',async ev=>{
 modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();celebrate();}});
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
 (async()=>{if(demo||sessionStorage.atlas||await tailscale())await load();else login();})().catch(e=>{login();error(e);});
-setInterval(()=>{if(state&&!document.hidden&&!modal.open&&!$('#unlock').open&&!$('#story').open&&(page==='link'||page==='home'))load().catch(error);},30000);
+// Seasons heeft zelf geen service worker. Op dit adres kan er nog een van een andere app staan,
+// die bij een weggevallen verbinding zijn eigen pagina teruggeeft. Ruim die op.
+navigator.serviceWorker?.getRegistrations().then(async all=>{
+  if(!all.length)return;
+  await Promise.all(all.map(r=>r.unregister()));
+  for(const k of await caches.keys())await caches.delete(k);
+}).catch(()=>{});
+// Meld een weggevallen verbinding één keer, niet bij elke poging.
+let lost=false;
+const poll=()=>load().then(()=>{lost=false;},e=>{if(!lost||!e.offline)error(e);lost=Boolean(e.offline);});
+setInterval(()=>{if(state&&!document.hidden&&!modal.open&&!$('#unlock').open&&!$('#story').open&&(page==='link'||page==='home'))poll();},30000);
