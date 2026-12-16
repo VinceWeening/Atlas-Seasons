@@ -1,4 +1,4 @@
-# Atlas Seasons · 0.13.1
+# Atlas Seasons · 0.14.0
 
 Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
@@ -11,6 +11,10 @@ Voer na een Git-update op de laptop `node zima.js gebruiker@server` uit, of dubb
 Zet Tailscale Serve op de ZimaOS-host voor poort 8791, bijvoorbeeld met `tailscale serve --bg --https=13443 http://127.0.0.1:8791`. Gebruik geen Funnel, want dat maakt de app openbaar. Maak daarna `data/access.json` met `{"owner":"jouw Tailscale-login"}`, eigenaar UID 1000 en rechten 600. Op een adres dat eindigt op .ts.net opent Atlas dan zonder code voor precies dat account. Andere accounts zien het codescherm. Zonder dit bestand staat de herkenning uit.
 
 Tailscale Serve zet de accountnaam zelf in de aanvraag. Laat poort 8791 daarom alleen op localhost luisteren: wie rechtstreeks bij die poort kan, kan de naam zelf invullen.
+
+### Op een vast scherm naast andere apps
+
+Open Atlas op dat apparaat één keer met `/?wissel=1`. In de zijbalk staat dan een knop om te wisselen met de apps die op hetzelfde apparaat draaien: `http://127.0.0.1:8890/darts/` en `http://127.0.0.1:8890/`. Heeft het scherm langer dan een half uur geslapen, dan gaat Atlas naar `http://127.0.0.1:8890/start`. Met `/?wissel=0` zet je dit weer uit.
 
 ### Home Assistant
 

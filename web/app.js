@@ -23,6 +23,10 @@ const metricLabel={steps:'Stappen',bodyBattery:'Body Battery',sleepMinutes:'Slaa
 const names={system:mode==='zima'?'ZimaOS':'Lokale opslag',calendar:'Google Agenda',gmail:'Gmail',strava:'Strava',hevy:'Hevy',garmin:'Garmin',spotify:'Spotify',github:'GitHub',home:'Home Assistant',immich:'Immich',jellyfin:'Jellyfin',weather:'Weer',apple:'Apple Health',manual:'Eigen import',phone:'Telefoon'};
 const pref=k=>localStorage.getItem('atlas-'+k);
 const set=(k,v)=>localStorage.setItem('atlas-'+k,v);
+// Een vast scherm met meer apps opent Atlas met ?wissel=1. De andere apps draaien op dat apparaat zelf.
+const nearby='http://127.0.0.1:8890';
+const shared=()=>pref('wissel')==='1';
+const switcher=()=>shared()?'<div class="wissel" role="group" aria-label="Wissel van app"><span aria-current="page">'+icon('planet')+'Seasons</span><a href="'+nearby+'/darts/">'+icon('target')+'Darts</a><a href="'+nearby+'/">'+icon('home')+'Touch</a></div>':'';
 // Pagina's: titel, icoon, plek in de tabbalk van je telefoon (0 = alleen op groot scherm), gevuld icoon.
 const pages={home:['Vandaag','home',1,'homeFill'],planner:['Agenda','calendar',0],week:['Weekplan','week',0],quest:['Challenges','target',2,'questFill'],skills:['Skills','skills',0],medals:['Achievements','trophy',0],chart:['Statistieken','chart',4,'chartFill'],
   season:['Season','flag',3],recap:['Wrapped','play',0],link:['Koppelingen','link',0],gear:['Instellingen','gear',0],user:['Profiel','user',5,'userFill'],house:['Home Assistant'],agendas:['Agenda’s']};
@@ -73,7 +77,7 @@ function login(){
   page='home';inventoryData=null;clearSchedule();modal.close();state=null;config=null;
   for(const k of Object.keys(pageData))delete pageData[k];
   const helpText=localMode?'De code staat in het terminalvenster op deze pc. Druk daar op Enter voor een nieuwe code.':mode==='zima'?'Voer op de ZimaOS-host uit <code>sudo docker exec atlas-seasons node pair.js</code>':'Open een tweede terminal in dezelfde projectmap met dezelfde DATA_DIR en voer <code>node pair.js</code> uit.';
-  root.innerHTML='<main class="login"><div class="signin"><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas</button>'+(tail?btn('tailscale','Open met Tailscale','soft'):'')+'<p class="warning" role="alert"></p><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details></form></div></main>';
+  root.innerHTML='<main class="login"><div class="signin"><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas</button>'+(tail?btn('tailscale','Open met Tailscale','soft'):'')+'<p class="warning" role="alert"></p><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details></form>'+switcher()+'</div></main>';
 }
 async function load(){
   const req=++serial;
@@ -106,7 +110,7 @@ function sidebar(){
   };
   return '<aside><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span></div>'+
     btn('page:season','<div>'+esc(s.name)+'<small>dag '+s.day+'/'+s.days+'</small></div><sub>'+(chapter?'Chapter '+chapter.number+' · '+esc(chapter.name):'Begint op '+shortDate(s.start))+'</sub>'+meter(s.day,s.days,'Seizoen'),'seasonCard')+
-    '<nav aria-label="Hoofdmenu">'+['home','planner','week','quest','skills','medals','chart'].map(nav).join('')+'<div class="group">Seizoen</div>'+['season','recap','link','gear','user'].map(nav).join('')+'</nav>'+
+    '<nav aria-label="Hoofdmenu">'+['home','planner','week','quest','skills','medals','chart'].map(nav).join('')+'<div class="group">Seizoen</div>'+['season','recap','link','gear','user'].map(nav).join('')+'</nav>'+switcher()+
     '<div class="asideend">'+btn('page:user',ring(g.into/g.need,initials())+'<div>'+esc(display())+'<sub>Level '+g.level+' · '+esc(g.rank)+'</sub></div>','account')+(demo?'':small('logout','logout','Afmelden'))+'</div></aside>';
 }
 function heading(){
@@ -292,7 +296,9 @@ modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();cele
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
 // Een melding opent de pagina waar hij over gaat.
 if(location.hash==='#week'){page='week';}
-if(location.hash)history.replaceState(null,'','/');
+const asked=new URLSearchParams(location.search).get('wissel');
+if(asked)set('wissel',asked==='1'?'1':'');
+if(location.hash||asked)history.replaceState(null,'','/');
 (async()=>{if(demo||sessionStorage.atlas||await tailscale())await load();else login();alertsRenew();})().catch(e=>{login();error(e);});
 // Seasons gebruikt alleen meldingen.js. Op dit adres kan er nog een service worker van een andere app staan,
 // die bij een weggevallen verbinding zijn eigen pagina teruggeeft. Ruim die op.
@@ -306,3 +312,9 @@ navigator.serviceWorker?.getRegistrations().then(async all=>{
 let lost=false;
 const poll=()=>load().then(()=>{lost=false;},e=>{if(!lost||!e.offline)error(e);lost=Boolean(e.offline);});
 setInterval(()=>{if(state&&!document.hidden&&!modal.open&&!$('#unlock').open&&!$('#story').open&&['link','home','week'].includes(page))poll();},30000);
+// Heeft het vaste scherm lang geslapen, begin dan bij zijn startscherm. Dat wacht op de verbinding en opent Atlas opnieuw.
+let awake=Date.now();
+setInterval(()=>{
+  const slept=Date.now()-awake;awake=Date.now();
+  if(slept>1800000&&shared()&&!modal.open)location.replace(nearby+'/start');
+},15000);

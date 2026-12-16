@@ -379,6 +379,12 @@ main:has(>.fill)>*{flex:none;width:100%;max-width:none}main:has(>.fill)>.fill{fl
  .home{grid-template-columns:minmax(0,20%) minmax(0,1fr) minmax(0,46%)}.home .c3{columns:3}
 }
 
+/* Wisselen tussen apps op een vast scherm */
+.wissel{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:auto;padding:3px;border:1px solid var(--line);border-radius:13px;background:var(--bg-inset)}.wissel+.asideend{margin-top:-8px}.signin .wissel{margin-top:22px}
+.wissel>*{display:grid;justify-items:center;gap:3px;padding:8px 2px 7px;border-radius:10px;font-size:11px;font-weight:500;line-height:1.2;color:var(--text-2);text-decoration:none}.wissel .icon{width:19px;height:19px}
+.wissel a:hover{background:rgba(255,255,255,.05);color:var(--text)}.wissel a:active{transform:scale(.97)}.wissel [aria-current]{background:var(--line-strong);color:var(--text);font-weight:600}.wissel [aria-current] .icon{color:var(--accent)}
+@media(max-width:899px){aside .wissel{display:none}}
+
 /* Weekplan */
 .weekTop{display:flex;align-items:center;gap:10px;margin-bottom:14px}.weekTop .push{margin-left:auto}.weekTop .segment{flex:none}.weekTop .primary{min-height:40px}
 .modePill{min-height:40px!important;padding:0 12px;font-weight:600;color:var(--text)!important}.modePill .icon{width:15px;height:15px;color:var(--accent)}.modePill.set .icon{color:var(--good)}.modePill .icon:last-child{color:var(--text-3);margin-left:-2px}
