@@ -2,10 +2,10 @@ import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 // Deze vier regels worden door release.js bijgewerkt.
-const version='0.13.0';
-const older='0.3.0|0.3.1|0.4.0|0.4.1|0.5.0|0.5.1|0.5.2|0.5.3|0.5.4|0.6.0|0.7.0|0.8.0|0.8.1|0.9.0|0.10.0|0.11.0|0.12.0';
-const revision='3a3f30e8bd60a57f8e44ed7f790a7b0f18d450ca';
-const digest='355c00b86439eafad31ba2cfcd731fd13cc084013225b8403f9b936adcf1e75c';
+const version='0.13.1';
+const older='0.3.0|0.3.1|0.4.0|0.4.1|0.5.0|0.5.1|0.5.2|0.5.3|0.5.4|0.6.0|0.7.0|0.8.0|0.8.1|0.9.0|0.10.0|0.11.0|0.12.0|0.13.0';
+const revision='8fae387829fa5bfda45ad83f886c01aab6899321';
+const digest='916bdcf1d22a7ee9afa598c0b9997406980da4faf72740c7baf280cb641dfbcc';
 
 // Run on the host. Only upgrade known older releases.
 // Never send secrets to GitHub or copy the server database to the laptop.
