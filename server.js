@@ -1,5 +1,5 @@
 import {issueCode} from './pair.js';
-import {dashboard,files} from './dashboard.js';
+import {dashboard,files,packed} from './dashboard.js';
 import {applyRestore} from './backup.js';
 import {collector} from './collect/sync.js';
 import {planner} from './collect/planning.js';
@@ -20,7 +20,7 @@ export function api(store,key,sync=collector(store.storage),mode='standard',plan
     res.setHeader('cache-control','no-store');
     // Elke wijziging kan je planning raken. De planner verstuurt alleen verschillen.
     if(req.method==='POST')res.once('finish',()=>{planning?.soon();led?.soon();});
-    function send(data,status=200) {res.writeHead(status); res.end(JSON.stringify(data));}
+    function send(data,status=200) {const body=packed(req,res,JSON.stringify(data));res.writeHead(status);res.end(body);}
     try {
       const url=new URL(req.url,'http://localhost');
       const path=url.pathname;

@@ -777,3 +777,7 @@ main [data-globe]{view-transition-name:planet}html:has(dialog[open]) main [data-
 .idea .soft{flex:none;min-height:40px}.idea .pinned{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--good);font-weight:600}.idea .pinned .icon{width:16px;height:16px}
 .idea .off{opacity:.45;pointer-events:none}
 h3 .actions{display:flex;gap:4px;margin-left:auto}
+
+/* Schermwissel zonder View Transition (WebKit met planeet). */
+main.arrive{animation:arrive .22s cubic-bezier(.32,.72,0,1)}
+@keyframes arrive{from{opacity:0;transform:translateY(6px)}}

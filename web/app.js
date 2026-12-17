@@ -50,7 +50,7 @@ async function tailscale(){
     const res=await fetch('/ui/tailscale',{method:'POST',headers:{'content-type':'application/json'},body:'{}',redirect:'error'});
     if(!res.ok)return false;
     sessionStorage.atlas=(await res.json()).id;return true;
-  }catch{return false;}
+  }catch{tailDown=true;return false;}
 }
 // Geen antwoord, of een antwoord dat niet van Atlas komt.
 function offline(){
@@ -71,7 +71,7 @@ async function api(path,body,retry=true){
       if(retry&&path!=='/ui/pair'&&await tailscale())return api(path,body,false);
       login();
     }
-    throw Error(data.error||'Kon de aanvraag niet verwerken');
+    throw Object.assign(Error(data.error||'Kon de aanvraag niet verwerken'),{status:res.status});
   }
   return data;
 }
@@ -98,13 +98,51 @@ function fetchAhead(){
   for(const w of [dayadd(monday,-7),dayadd(monday,7)])getSchedule(w).catch(()=>{});
 }
 const whenIdle=f=>(window.requestIdleCallback??(g=>setTimeout(g,250)))(f,{timeout:1500});
+// Zonder verbinding toont Atlas je laatste stand van vandaag. Afvinken wacht in een rij tot de verbinding terug is.
+let stale=0,flushing=null;
+const lastKey='atlas-last',queueKey='atlas-queue';
+function lastState(){try{return JSON.parse(localStorage.getItem(lastKey)||'null');}catch{return null;}}
+function lastWeek(){try{return JSON.parse(localStorage.getItem('atlas-last-week')||'null');}catch{return null;}}
+function queued(){try{return JSON.parse(localStorage.getItem(queueKey)||'[]');}catch{return [];}}
+function keepLast(data){
+  if(chosen)return;
+  try{localStorage.setItem(lastKey,JSON.stringify({at:Date.now(),data}));}catch{/* opslag vol: dan alleen geen offline stand */}
+}
+function applyCheck(s,b){
+  if(s?.daily?.day!==b.date)return;
+  s.daily.current=s.daily.current.filter(x=>x.routine!==b.routine);
+  const xp=b.action==='done'?s.daily.week.routines.find(r=>r.id===b.routine)?.xp??0:0;
+  if(b.action!=='undo')s.daily.current.push({routine:b.routine,action:b.action,reason:b.reason,xp,queued:true});
+}
+function flush(){
+  return flushing??=(async()=>{
+    let sent=0,lost=0;
+    for(const body of queued()){
+      // Alleen een duidelijke weigering (4xx) haalt een actie uit de rij. Bij een storing blijft hij wachten.
+      try{await api('/v1/checkin',body);sent++;}catch(e){if(!(e.status>=400&&e.status<500))break;lost++;}
+      localStorage.setItem(queueKey,JSON.stringify(queued().slice(1)));
+    }
+    if(sent||lost)toast(lost?lost+' afgevinkte '+(lost===1?'taak kon':'taken konden')+' niet worden verstuurd':'Verstuurd: '+sent+' offline '+(sent===1?'actie':'acties'));
+  })().finally(()=>{flushing=null;});
+}
 async function load(){
   const req=++serial,hit=chosen&&ahead.get(chosen),ready=hit&&Date.now()-hit.at<90000;
   if(hit)ahead.delete(chosen);
+  if(queued().length)await flush();
   let data;
-  try{data=await (ready?hit.result:api(overviewPath(chosen)));}
-  catch(e){if(!ready)throw e;data=await api(overviewPath(chosen));}
+  try{
+    try{data=await (ready?hit.result:api(overviewPath(chosen)));}
+    catch(e){if(!ready)throw e;data=await api(overviewPath(chosen));}
+  }catch(e){
+    const last=e.offline&&!chosen&&lastState();
+    if(!last||req!==serial)throw e;
+    stale=last.at;state=last.data;for(const b of queued())applyCheck(state,b);
+    // De agenda van deze week staat apart bewaard. Zo blijft ook de dagplanning zichtbaar.
+    const week=lastWeek();if(week?.monday===state.daily.week.week){weekSeen.set(week.monday,week.data);weekAsked.set(week.monday,{expires:Date.now()+60000,result:Promise.resolve(week.data)});}
+    state.loaded=Date.now();render();return;
+  }
   if(req!==serial)return;
+  stale=0;keepLast(data);
   const seen=ready&&JSON.stringify(data);
   if(ready)setTimeout(async()=>{
     const fresh=await api(overviewPath(chosen)).catch(()=>null);
@@ -165,7 +203,8 @@ function render(fetchPage=true){
   if(!state)return;
   if(page!=='planner')placeStop();
   const focus=document.activeElement?.dataset?.act,was=snapshot();
-  const note=demo?'Demo met fictieve gegevens. Wijzigingen verdwijnen als je de demo opnieuw start.':localMode?'Lokaal · gegevens op deze pc · Atlas '+esc(state.daily.version):'';
+  const wait=stale&&queued().length;
+  const note=stale?'Offline · je stand van '+new Date(stale).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})+'. '+(wait?wait+(wait===1?' actie wacht':' acties wachten')+' op verbinding.':'Afvinken kan gewoon, Atlas verstuurt het later.'):demo?'Demo met fictieve gegevens. Wijzigingen verdwijnen als je de demo opnieuw start.':localMode?'Lokaal · gegevens op deze pc · Atlas '+esc(state.daily.version):'';
   root.innerHTML=sidebar()+'<main>'+btn('side-toggle',icon('sidebar'),'small sideOpen','Zijbalk tonen','title="Zijbalk tonen (Ctrl+\\)" aria-expanded="false"')+(note?'<div class="notice">'+note+'</div>':'')+heading()+
     ({home:homePage,chart:statsPage,quest:questPage,user:profilePage,gear:prefsPage,link:connections,house:housePage,agendas:agendaPage,planner:plannerPage,season:seasonPage,week:weekPage,recap:recapPage,skills:skillsPage,medals:medalsPage}[page])()+'</main>';
   // Twee knoppen met dezelfde actie (zoals de zijbalk): de focus gaat naar de zichtbare.
@@ -251,7 +290,7 @@ async function action(a){
     case 'close':modal.close();return;
     case 'page':await travel(()=>{inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);$('main')?.classList.add('arrive');},arg);if(arg==='home'&&!demo)await load();return;
     case 'tailscale':if(await tailscale())await load();else toast('Dit Tailscale-account heeft geen toegang.');return;
-    case 'logout':await api('/ui/logout',{});sessionStorage.removeItem('atlas');page='home';chosen='';login();return;
+    case 'logout':await api('/ui/logout',{});sessionStorage.removeItem('atlas');localStorage.removeItem(lastKey);localStorage.removeItem(queueKey);localStorage.removeItem('atlas-last-week');page='home';chosen='';login();return;
     case 'date':show('Kies een dag','<form id="date"><label>Datum<input type="date" name="date" required min="2000-01-03" max="2099-12-27" value="'+d.day+'"></label><div class="actions"><button class="primary">Bekijken</button>'+btn('pick:'+state.now,'Vandaag','soft')+'</div></form>');return;
     case 'shift':case 'pick':return goDay(cmd==='shift'?dayadd(d.day,Number(arg)):arg);
     case 'checkin':show('Check-in','<p>'+longDate(d.day)+'. Home Assistant-metingen krijgen vandaag voorrang. Een leeg veld wist je eigen invoer.</p><form id="context">'+
@@ -281,7 +320,14 @@ async function goDay(d){
 const inGoogle=()=>state.planning?.enabled&&!state.planning.error?' en komt in Google Agenda':'';
 async function choice(id,act,reason=''){
   const {level,into,need}=state.game;if(act==='done')hold=Date.now()+1500;
-  const r=await api('/v1/checkin',{date:state.daily.day,routine:id,action:act,reason});
+  const body={date:state.daily.day,routine:id,action:act,reason};let r;
+  try{r=await api('/v1/checkin',body);}
+  catch(e){
+    if(!e.offline)throw e;
+    localStorage.setItem(queueKey,JSON.stringify([...queued(),body]));
+    stale||=state.loaded;applyCheck(state,body);modal.close();render(false);
+    toast('Bewaard. Atlas verstuurt het zodra je weer verbinding hebt.');return;
+  }
   modal.close();await load();
   if(act==='done')reward(r.xp,routine(id)?.skill??'',{level,into,need},'undo:'+id);
   else toast({undo:'Weer open',accept:'Staat op je planning'+inGoogle(),defer:'Uitgesteld',skip:'Overgeslagen'}[act],['defer','skip'].includes(act)?'undo:'+id:null,'Ongedaan');
@@ -350,9 +396,15 @@ async function boot(){
   const late=setTimeout(()=>{if(state)return;root.innerHTML='<div class="boot planetBoot" role="status" aria-label="Atlas laden">'+globeSlot('bootGlobe')+'<p>Je planeet laden…</p></div>';globe.mount(true);booted=Date.now();},180);
   try{await load();}finally{clearTimeout(late);}
 }
-(async()=>{if(demo||sessionStorage.atlas||await tailscale())await boot();else login();alertsRenew();})().catch(e=>{login();error(e);});
+let tailDown=false;
+(async()=>{if(demo||sessionStorage.atlas||await tailscale()||tailDown&&lastState())await boot();else login();alertsRenew();})().catch(e=>{login();error(e);});
 // Seasons gebruikt alleen meldingen.js. Op dit adres kan er nog een service worker van een andere app staan,
 // die bij een weggevallen verbinding zijn eigen pagina teruggeeft. Ruim die op.
+// De service worker bewaart de app voor gebruik zonder verbinding.
+navigator.serviceWorker?.register('/meldingen.js').catch(()=>{});
+// Komt de verbinding terug, dan gaat de wachtrij eruit en volgt een verse stand.
+addEventListener('online',()=>{if(state&&(stale||queued().length))load().catch(()=>{});});
+setInterval(()=>{if(state&&stale&&!document.hidden)load().catch(()=>{});},30000);
 navigator.serviceWorker?.getRegistrations().then(async all=>{
   const strange=all.filter(r=>new URL((r.active??r.waiting??r.installing)?.scriptURL??'/',location.origin).pathname!=='/meldingen.js');
   if(!strange.length)return;

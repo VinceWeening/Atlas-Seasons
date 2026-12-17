@@ -219,6 +219,8 @@ function getSchedule(monday){
   entry.result=api('/ui/schedule?date='+monday).then(data=>{
     for(const s of data.sources)if(/\S@\S/.test(s.name))s.name='Persoonlijk';
     if(weekAsked.get(monday)===entry)weekSeen.set(monday,data);
+    // De lopende week blijft op dit toestel bewaard voor gebruik zonder verbinding. Afmelden wist hem.
+    if(!chosen&&monday===state?.daily?.week?.week)try{localStorage.setItem('atlas-last-week',JSON.stringify({monday,data}));}catch{/* opslag vol */}
     return data;
   },e=>{
     if(weekAsked.get(monday)===entry)weekAsked.delete(monday);

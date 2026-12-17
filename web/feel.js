@@ -61,11 +61,20 @@ function spark(x,y,tone,n=10,far=46){
 // Van scherm wisselen. Staat je planeet op allebei, dan vliegt hij naar zijn nieuwe plek.
 // Tik je snel door, dan telt alleen de laatste tik.
 let trip=null,wish=null;
+// WebKit (Safari en elke browser op iPhone en iPad) crasht soms bij een View Transition terwijl de planeet op WebGL draait.
+// Daar wisselt het scherm met een korte vervaging.
+const fragileTransition=/AppleWebKit/.test(navigator.userAgent)&&!/Chrome\/|Edg\//.test(navigator.userAgent);
+function arrive(go){
+  go();
+  const m=root.querySelector('main');if(!m||!lively())return;
+  m.classList.remove('arrive');void m.offsetWidth;m.classList.add('arrive');
+}
 async function travel(go,to){
   wish=go;
   while(trip)await trip;
   if(wish!==go)return;
-  if(!lively()||document.hidden||to===page||!document.startViewTransition)return go();
+  if(!lively()||document.hidden||to===page)return go();
+  if(!document.startViewTransition||fragileTransition&&globe.ready)return arrive(go);
   const t=document.startViewTransition(go);t.ready.catch(()=>{});t.finished.catch(()=>{});
   trip=t.updateCallbackDone.catch(()=>{}).then(()=>{trip=null;});
   await t.updateCallbackDone;

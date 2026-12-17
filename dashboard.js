@@ -1,4 +1,5 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
+import {brotliCompressSync,gzipSync,constants} from 'node:zlib';
 import {createHash,randomBytes} from 'node:crypto';
 import {settings,read,save,authorize,defaults} from './collect/settings.js';
 import {schedule,googleTimes,agendaInfo,editAgenda,googleList,feeds,readFeed} from './collect/agenda.js';
@@ -12,6 +13,25 @@ import {evidence,rewards,season,xpByEffort} from './rules.js';
 import {goalMetrics} from './season.js';
 
 export const files=new Map([['/','index.html'],...['style.css','theme.js','touch.js','app.js','home.js','agenda.js','art.js','planet.js','feel.js','rituals.js','settings.js','today.js','quests.js','season.js','player.js','plan.js','events.js','drag.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','icon-mask.png','start-1320x2868.png','start-1260x2736.png','start-1206x2622.png','start-1290x2796.png','start-1179x2556.png','start-1170x2532.png','start-1284x2778.png','start-1125x2436.png','start-1242x2688.png','start-828x1792.png','start-750x1334.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
+// Bestanden van de app: één keer gelezen en gecomprimeerd, opnieuw als ze op schijf veranderen.
+// De pagina verwijst met ?v=<code> naar precies deze versie. Die mag de browser een jaar bewaren.
+const assets=new Map();
+function asset(file){
+  const url=new URL('./web/'+file,import.meta.url),time=statSync(url).mtimeMs,hit=assets.get(file);
+  if(hit?.time===time)return hit;
+  let body=readFileSync(url);
+  if(file==='index.html')body=Buffer.from(body.toString('utf8').replace(/(src|href)="\/([\w.-]+\.(?:js|css))"/g,(all,attr,name)=>files.has('/'+name)?attr+'="/'+name+'?v='+asset(name).tag+'"':all));
+  const tag=createHash('sha256').update(body).digest('hex').slice(0,12),packed=!/\.(png|woff2)$/.test(file);
+  const item={time,body,tag,etag:'"'+tag+'"',br:packed?brotliCompressSync(body,{params:{[constants.BROTLI_PARAM_QUALITY]:9}}):null,gz:packed?gzipSync(body,{level:9}):null};
+  assets.set(file,item);return item;
+}
+// Voor de API: antwoorden boven 1 KB gaan gecomprimeerd over de lijn.
+export function packed(req,res,text){
+  const body=Buffer.from(text),accept=String(req.headers['accept-encoding']??'');
+  if(body.length<1024||!/gzip/.test(accept))return body;
+  res.setHeader('vary','Accept-Encoding');res.setHeader('content-encoding','gzip');
+  return gzipSync(body,{level:5});
+}
 const types={html:'text/html',css:'text/css',js:'text/javascript',webmanifest:'application/manifest+json',png:'image/png',woff2:'font/woff2'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
@@ -81,10 +101,21 @@ export function dashboard(store,sync,mode,planning=null,push=null,led=null){
     if(req.method==='GET'&&files.has(path)){
       const file=files.get(path);
       const type=types[file.split('.')[1]];
-      if(['image/png','font/woff2'].includes(type)){res.setHeader('content-type',type);res.setHeader('cache-control','private, max-age=604800');res.end(readFileSync(new URL('./web/'+file,import.meta.url)));return true;}
-      res.setHeader('content-type',type+'; charset=utf-8');
-      const content=readFileSync(new URL('./web/'+file,import.meta.url),'utf8');
-      res.end(file==='index.html'?content.replace('<html lang="nl">','<html lang="nl" data-mode="'+mode+'">'):content);return true;
+      const a=asset(file),html=file==='index.html';
+      res.setHeader('content-type',['image/png','font/woff2'].includes(type)?type:type+'; charset=utf-8');
+      // Met de juiste versiecode blijft een bestand een jaar geldig. Anders vraagt de browser na of er iets nieuws is.
+      res.setHeader('cache-control',html?'no-cache':url.searchParams.get('v')===a.tag?'private, max-age=31536000, immutable':['image/png','font/woff2'].includes(type)?'private, max-age=604800':'no-cache');
+      if(html){
+        const content=Buffer.from(a.body.toString('utf8').replace('<html lang="nl">','<html lang="nl" data-mode="'+mode+'">'));
+        res.end(packed(req,res,content));return true;
+      }
+      res.setHeader('etag',a.etag);
+      if(req.headers['if-none-match']===a.etag){res.statusCode=304;res.end();return true;}
+      const accept=String(req.headers['accept-encoding']??'');
+      if(a.br||a.gz)res.setHeader('vary','Accept-Encoding');
+      if(a.br&&/\bbr\b/.test(accept)){res.setHeader('content-encoding','br');res.end(a.br);return true;}
+      if(a.gz&&/gzip/.test(accept)){res.setHeader('content-encoding','gzip');res.end(a.gz);return true;}
+      res.end(a.body);return true;
     }
     if(!path.startsWith('/ui/'))return false;
     const token=req.headers.authorization?.replace(/^Bearer /,'');

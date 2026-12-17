@@ -24,6 +24,15 @@ test('Browser pair, redaction, OAuth, overrides, sensor protection and logout',a
   let id='';
   const call=(path,b)=>fetch(base+path,{method:b?'POST':'GET',headers:{authorization:'Bearer '+id,'content-type':'application/json'},body:JSON.stringify(b)});
   for(const path of ['/','/app.js','/style.css','/art.js'])assert.equal((await call(path)).status,200);
+  // De pagina verwijst naar vaste versies. Die blijven een jaar geldig en gaan gecomprimeerd over de lijn.
+  const page=await (await fetch(base+'/')).text(),v=page.match(/\/app\.js\?v=(\w+)/)?.[1];
+  assert.ok(v,'index.html verwijst naar app.js met versiecode');
+  const js=await fetch(base+'/app.js?v='+v,{headers:{'accept-encoding':'gzip'}});
+  assert.match(js.headers.get('cache-control'),/immutable/);assert.equal(js.headers.get('content-encoding'),'gzip');
+  assert.ok((await js.text()).includes('function api('),'gecomprimeerd bestand pakt goed uit');
+  assert.match((await fetch(base+'/app.js?v=oud')).headers.get('cache-control'),/no-cache/);
+  assert.equal((await fetch(base+'/app.js',{headers:{'if-none-match':js.headers.get('etag')}})).status,304);
+  assert.match((await fetch(base+'/')).headers.get('cache-control'),/no-cache/);
   assert.equal((await call('/ui/settings')).status,401);
   assert.equal((await call('/data/token')).status,401);
   const code='test-code';

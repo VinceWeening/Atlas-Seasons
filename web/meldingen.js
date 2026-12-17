@@ -1,6 +1,36 @@
 'use strict';
-// Toont meldingen van Atlas. Bewaart niets en vangt geen verzoeken af, dus de app komt altijd vers van de server.
+// Toont meldingen van Atlas en bewaart de app zelf, zodat hij ook zonder verbinding opent.
+// Gegevens (/ui/ en /v1/) gaan nooit via deze opslag. De pagina komt vers van de server zolang die antwoordt.
+const shell='atlas-shell';
 self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('fetch',e=>{
+  const r=e.request,u=new URL(r.url);
+  if(r.method!=='GET'||u.origin!==self.location.origin)return;
+  if(r.mode==='navigate'&&u.pathname==='/')return e.respondWith(page(r));
+  // Bestanden met een versiecode veranderen nooit. Die mogen uit de opslag komen.
+  if(u.searchParams.has('v')||/\.(png|woff2)$/.test(u.pathname))e.respondWith(stored(r));
+});
+async function page(r){
+  const box=await caches.open(shell),stop=new AbortController(),late=setTimeout(()=>stop.abort(),4000);
+  try{
+    const res=await fetch(r,{signal:stop.signal});
+    if(res.ok){await box.put('/',res.clone());await prune(box,await res.clone().text());}
+    return res;
+  }catch{return (await box.match('/'))??Response.error();}
+  finally{clearTimeout(late);}
+}
+async function stored(r){
+  const box=await caches.open(shell),hit=await box.match(r);
+  if(hit)return hit;
+  const res=await fetch(r);
+  if(res.ok)await box.put(r,res.clone());
+  return res;
+}
+// Alleen de versies waar de huidige pagina naar verwijst blijven bewaard.
+async function prune(box,html){
+  const keep=new Set([...html.matchAll(/(?:src|href)="(\/[^"]+\?v=\w+)"/g)].map(m=>new URL(m[1],self.location.origin).href));
+  for(const k of await box.keys())if(new URL(k.url).searchParams.has('v')&&!keep.has(k.url))await box.delete(k);
+}
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('push',e=>{
   let m={};
