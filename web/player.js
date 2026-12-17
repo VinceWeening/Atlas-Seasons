@@ -7,8 +7,8 @@ function radar(items){
   const top=Math.max(5,...items.map(s=>s.level)),n=items.length;
   const at=(i,r)=>{const a=2*Math.PI*i/n-Math.PI/2;return [(160+r*Math.cos(a)).toFixed(1),(128+r*Math.sin(a)).toFixed(1)];};
   const shape=f=>items.map((s,i)=>at(i,f(s)).join(',')).join(' ');
-  return '<svg class="radar" viewBox="0 0 320 256" role="img" aria-label="Skills vergeleken. '+items.map(s=>s.name+' level '+s.level).join(', ')+'">'+[.25,.5,.75,1].map(f=>'<polygon points="'+shape(()=>92*f)+'" fill="none" stroke="#23262D"/>').join('')+
-    '<polygon points="'+shape(s=>92*Math.max(.04,(s.level-1+s.into/s.need)/top))+'" fill="#83D4FF" fill-opacity=".16" stroke="#83D4FF" stroke-width="1.8" stroke-linejoin="round"/>'+
+  return '<svg class="radar" viewBox="-16 0 352 256" role="img" aria-label="Skills vergeleken. '+items.map(s=>s.name+' level '+s.level).join(', ')+'">'+[.25,.5,.75,1].map(f=>'<polygon points="'+shape(()=>92*f)+'" fill="none" stroke="var(--line)"/>').join('')+
+    '<polygon points="'+shape(s=>92*Math.max(.04,(s.level-1+s.into/s.need)/top))+'" fill="var(--accent)" fill-opacity=".16" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/>'+
     items.map((s,i)=>{const [x,y]=at(i,108);return '<text x="'+x+'" y="'+(Number(y)+4)+'" text-anchor="'+(Math.abs(x-160)<12?'middle':x>160?'start':'end')+'">'+esc(s.name)+'</text>';}).join('')+'</svg>';
 }
 function skillsPage(){
@@ -84,11 +84,11 @@ function profilePage(){
   return '<div class="grid"><div class="stack"><section class="panel"><div class="who big">'+ring(g.into/g.need,initials())+'<div><h2>'+esc(display())+'</h2><sub>'+(g.title?esc(g.title)+' · ':'')+esc(g.rank)+'</sub></div></div>'+
     '<div class="xpbar gap"><div><span>Seizoenslevel '+g.level+'</span><span class="mono"><b>'+num(g.into)+'</b> / '+num(g.need)+' XP</span></div>'+meter(g.into,g.need,'Seizoenslevel')+'</div><div class="xpbar gap"><div><span>Lifetime level '+g.lifetime.level+'</span><span class="mono"><b>'+num(g.lifetime.into)+'</b> / '+num(g.lifetime.need)+' XP</span></div>'+meter(g.lifetime.into,g.lifetime.need,'Lifetime level')+'</div>'+
     '<div class="trio"><div><b>'+g.streak+'</b>Dagen op rij</div><div><b>'+num(y.completed)+'</b>Voltooid</div><div><b>'+(g.nextRank?'lv '+g.nextRank.from:'—')+'</b>'+(g.nextRank?esc(g.nextRank.name):'Hoogste rang')+'</div></div></section>'+prizePanel()+'</div>'+
-    '<section class="panel"><div class="menuList">'+item('skills','skills','Tien skills met een eigen level')+item('medals','trophy',g.won+' van '+g.total+' verzameld')+item('planner','calendar','Je week in één overzicht')+item('week','week','Modus, doelen en voorstellen')+item('recap','play','Je week, maand en seizoen terugkijken')+item('link','link',active+' actief'+(errors?' · '+errors+' controleren':''))+item('gear','gear','Naam, beweging en back-ups')+'</div></section></div>';
+    '<section class="panel"><div class="menuList">'+item('skills','skills','Tien skills met een eigen level')+item('medals','trophy',g.won+' van '+g.total+' verzameld')+item('planner','calendar','Je week in één overzicht')+item('week','week','Modus, doelen en voorstellen')+item('recap','play','Je week, maand en seizoen terugkijken')+item('link','link',active+' actief'+(errors?' · '+errors+' controleren':''))+item('gear','gear','Naam, thema, meldingen en back-ups')+'</div></section></div>';
 }
 function prefsPage(){
   return '<div class="settings"><form class="panel narrow" id="prefs"><h3>Weergave</h3><p>Deze voorkeuren gelden voor dit apparaat.</p><label>Weergavenaam<input name="name" maxlength="28" required autocomplete="off" value="'+esc(display())+'"></label>'+
-    '<fieldset><legend>Beweging bij een nieuw achievement</legend>'+picks('motion',[['full','Volledig'],['calm','Rustig'],['still','Uit']],motion())+'</fieldset><div class="actions"><button class="primary">Opslaan</button>'+(demo||state.game.latest.length?btn('replay','Voorbeeld bekijken','ghost'):'')+'</div></form>'+
+    '<fieldset><legend>Thema</legend>'+picks('theme',[['dark','Donker'],['light','Licht'],['auto','Automatisch']],themePick())+'</fieldset><fieldset><legend>Beweging</legend>'+picks('motion',[['full','Volledig'],['calm','Rustig'],['still','Uit']],motion())+'</fieldset><div class="actions"><button class="primary">Opslaan</button>'+(demo||state.game.latest.length?btn('replay','Voorbeeld bekijken','ghost'):'')+'</div></form>'+
     alertsPanel()+ledPanel()+
     '<section class="panel narrow"><h3>Back-ups</h3><div id="backups">'+(demo?'<p>De demo bewaart niets.</p>':'<p>Back-ups ophalen…</p>')+'</div></section>'+
     (demo?'':'<section class="panel narrow"><h3>Account<small>Atlas '+esc(state.daily.version)+'</small></h3><div class="actions">'+btn('page:link','Koppelingen','soft')+btn('logout','Afmelden','ghost')+'</div></section>')+'</div>';
@@ -143,5 +143,5 @@ Object.assign(handlers,{
   trend(v){trend=v;render(false);}
 });
 submits.prefs=b=>{
-  set('name',b.name.trim()||'Speler');set('motion',b.motion);applyMotion();render();toast('Opgeslagen');
+  set('name',b.name.trim()||'Speler');set('motion',b.motion);set('theme',b.theme);applyMotion();applyTheme();render();toast('Opgeslagen');
 };

@@ -12,7 +12,7 @@ function goalRow(g){
   return btn('goal:'+g.id,'<div class="top"><span><b>'+esc(g.label)+'</b><sub>'+esc(g.skill)+'</sub></span><span><span class="st-'+g.status+'">'+goalStatus[g.status]+'</span><sub>'+
     (g.kind==='level'?'level '+num(g.value)+' van '+num(g.target):num(g.value)+' van '+num(g.target)+' '+esc(g.unit))+'</sub></span></div>'+meter(g.share,1,g.label),'goal '+skillClass(g.skill));
 }
-const rings='<svg class="rings" viewBox="0 0 520 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+[[300,.1],[240,.16],[185,.24],[132,.36],[82,.6]].map(([r,o])=>'<circle cx="300" cy="306" r="'+r+'" fill="none" stroke="#83D4FF" stroke-opacity="'+o+'"/>').join('')+'<circle cx="300" cy="306" r="50" fill="#83D4FF" opacity=".22"/></svg>';
+const rings='<svg class="rings" viewBox="0 0 520 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+[[300,.1],[240,.16],[185,.24],[132,.36],[82,.6]].map(([r,o])=>'<circle cx="300" cy="306" r="'+r+'" fill="none" stroke="var(--accent)" stroke-opacity="'+o+'"/>').join('')+'<circle cx="300" cy="306" r="50" fill="var(--accent)" opacity=".22"/></svg>';
 function seasonPage(){
   const data=pageData.season,year=seasonYear();
   const choices=[...(state.game.next?[[state.game.season.year,state.game.season.name],[state.game.next.year,state.game.next.name]]:[])];

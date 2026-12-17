@@ -86,10 +86,10 @@ function atlasCard(){
     d.week.knownDays>0&&chip(d.week.mode!=='busy',modeName[d.week.mode]),isToday()&&next?.busy>0&&chip(next.busy<480,'Morgen '+hours(next.busy)+' gepland')].filter(Boolean).join('');
   const go=!p?'':p.at!=null?btn('plan:'+p.r.id+'|'+hm(p.at).replace('.',':'),'Inplannen om '+hm(p.at),'primary go'):btn('accept:'+p.r.id,'Op mijn planning','primary go');
   const calm=d.overrides?.energy!=null&&pref('calm');
-  return '<section class="panel atlas"><div class="atlasHead">'+orb+'<div><b>Atlas</b><sub>Bijgewerkt om '+clock(state.loaded)+'</sub></div></div><p class="say">'+esc(advice(p))+'</p>'+
+  return '<section class="panel atlas"><div class="atlasHead">'+orb+'<div><b>Atlas</b><sub>Bijgewerkt om '+clock(state.loaded)+'</sub></div>'+(past?'':btn('why','Waarom?','ghost'))+'</div><p class="say">'+esc(advice(p))+'</p>'+
     (chips?'<div class="chips">'+chips+'</div>':'')+
     (p?btn('task:'+p.r.id,tile(p.r.skill)+'<span><b>'+esc(p.r.label)+'</b><sub>'+(p.at!=null?hm(p.at)+'–'+hm(p.at+p.r.minutes)+(p.r.travel?' · vertrek '+hm(p.at-p.r.travel):''):duration(p.r.minutes))+' · +'+p.r.xp+' XP '+esc(p.r.skill)+'</sub></span>','proposal'):'')+
-    (past?'':'<div class="actions">'+go+(p&&p.count>1?btn('alternative','Alternatief','soft'):'')+(p?btn('event-busy:'+[d.day,p.r.id,p.at??'',0].join('|'),'Kan niet','soft'):'')+btn('why','Waarom?','ghost')+(isToday()?btn('calm',calm?'Toch gewoon':'Rustig aan','ghost'):'')+'</div>')+'</section>';
+    (past?'':'<div class="actions">'+go+(p&&p.count>1?btn('alternative','Alternatief','soft'):'')+(p?btn('event-busy:'+[d.day,p.r.id,p.at??'',0].join('|'),'Kan niet','soft'):'')+(isToday()?btn('calm',calm?'Toch gewoon':'Rustig aan',p?'ghost':'soft'):'')+'</div>')+'</section>';
 }
 function why(){
   const d=state.daily,w=d.week,p=proposal(),seen=p&&d.insights.find(i=>i.id===p.r.id);
@@ -148,7 +148,8 @@ function dayPanel(){
   const whole=all.filter(e=>e.allDay),timed=all.filter(e=>!e.allDay);
   const rows=lanes([...timed,...own,...offered].sort((a,b)=>a.from-b.from||b.to-a.to));
   const now=isToday()?minuteOf(Date.now()):null,free=freeSlots().reduce((n,[a,b])=>n+b-a,0);
-  const start=Math.min(8,now==null?8:Math.floor(now/60),...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(22,now==null?0:Math.ceil((now+1)/60),...rows.map(r=>Math.ceil(r.to/60)));
+  // 's Nachts begint de dag niet bij nu, anders krijg je uren leegte boven je eerste afspraak.
+  const start=Math.min(8,now==null||now<360?8:Math.floor(now/60),...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(22,now==null?0:Math.ceil((now+1)/60),...rows.map(r=>Math.ceil(r.to/60)));
   const size=innerWidth<1240?46:Math.max(34,Math.min(72,Math.floor((innerHeight-(demo||localMode?368:336)-(whole.length?52:0))/(stop-start))));
   const y=m=>Math.round((m-start*60)*size/60),time=r=>hm(r.from)+'–'+(r.to===1440?'24.00':hm(r.to));
   const past=r=>d<state.now||(now!=null&&r.to<=now);
@@ -159,7 +160,7 @@ function dayPanel(){
     return tripMarks(r,y)+btn(r.mine?'task:'+r.id:r.act,text,cls,'',css);
   };
   const grid='<div class="tl" data-from="'+start+'" data-to="'+stop+'" data-size="'+size+'" style="height:'+(y(stop*60)+8)+'px">'+Array.from({length:stop-start+1},(_,i)=>'<div class="hour" style="top:'+i*size+'px"><span>'+hm((start+i)*60)+'</span></div>').join('')+
-    rows.map(block).join('')+(now!=null?'<div class="nowLine" style="top:'+y(now)+'px"></div>':'')+'</div>';
+    rows.map(block).join('')+(now!=null&&now>=start*60?'<div class="nowLine" style="top:'+y(now)+'px"></div>':'')+'</div>';
   const at=m=>100*Math.max(0,Math.min(1,(m-start*60)/((stop-start)*60)));
   const later=rows.filter(r=>!past(r)||d<state.now),gone=rows.length-later.length;
   const line=r=>{
@@ -167,8 +168,8 @@ function dayPanel(){
     const text='<time>'+hm(r.from)+'</time><span>'+(live?'<span class="nowTag">Nu</span>':'')+'<b>'+esc(r.title)+'</b><sub>'+(r.mine?(r.offer?'Voorstel · ':'')+(r.before?'vertrek '+hm(r.from-r.before)+' · ':'')+esc(r.todo):r.title===r.name?'tot '+(r.to===1440?'24.00':hm(r.to)):esc(r.name))+(live?' · nog '+duration(r.to-now):'')+'</sub></span><small>'+duration(r.to-r.from)+'</small>';
     return btn(r.mine?'task:'+r.id:r.act,text,'dayRow '+r.tone+(live?' now':'')+(r.mine?' mine'+(r.offer?'':' booked'):''));
   };
-  const list='<div class="dayRows"><div class="strip" aria-hidden="true">'+rows.map(r=>'<i class="'+r.tone+(r.mine?' mine':'')+'" style="left:'+at(r.from)+'%;width:'+(at(r.to)-at(r.from))+'%"></i>').join('')+(now!=null?'<u style="left:'+at(now)+'%"></u>':'')+
-    '</div><div class="stripHours">'+[0,.25,.5,.75,1].map(f=>'<span>'+Math.round(start+f*(stop-start))+'</span>').join('')+'</div>'+
+  const list='<div class="dayRows"><div class="strip" aria-hidden="true">'+rows.map(r=>'<i class="'+r.tone+(r.mine?' mine':'')+'" style="left:'+at(r.from)+'%;width:'+(at(r.to)-at(r.from))+'%"></i>').join('')+(now!=null&&now>=start*60?'<u style="left:'+at(now)+'%"></u>':'')+
+    '</div><div class="stripHours">'+Array.from({length:stop-start+1},(_,i)=>start+i).filter((h,i,all)=>!i||i===all.length-1||h%4===0&&i>1&&i<all.length-2).map(h=>'<span style="left:'+100*(h-start)/(stop-start)+'%">'+h+'</span>').join('')+'</div>'+
     later.map(line).join('')+(later.length?'':'<p>'+(rows.length?'Je afspraken voor vandaag zitten erop.':'Geen afspraken op deze dag.')+'</p>')+(gone?'<sub>'+gone+' eerder vandaag</sub>':'')+'</div>';
   return head(timed.length+(timed.length===1?' afspraak':' afspraken')+(free?' · '+duration(free)+' vrij':''))+(whole.length?'<div class="chips modulebar">'+whole.map(e=>btn(e.act,esc(e.title),'chip '+e.tone)).join('')+'</div>':'')+grid+list+
     '<div class="actions">'+btn('page:planner','Hele week','ghost')+(d<state.now?'':btn('event-new:'+d,icon('plus')+'Er komt iets tussen','ghost'))+'</div></section>';
@@ -207,15 +208,15 @@ function weekNotes(){
 }
 function goalsPanel(){
   const rows=state.goals.slice().sort((a,b)=>(a.status==='done')-(b.status==='done')).slice(0,3);
-  return '<section class="panel"><h3>Jaardoelen'+btn('page:season',rows.length?'Alle doelen':'Doel kiezen','ghost')+'</h3>'+(rows.map(goalRow).join('')||'<p>Kies wat je dit seizoen wilt halen. Atlas houdt de stand bij.</p>')+'</section>';
+  return '<section class="panel goals"><h3>Jaardoelen'+btn('page:season',rows.length?'Alle doelen':'Doel kiezen','ghost')+'</h3>'+(rows.map(goalRow).join('')||'<p>Kies wat je dit seizoen wilt halen. Atlas houdt de stand bij.</p>')+'</section>';
 }
 function prizePanel(){
   const g=state.game;
   if(!g.latest.length)return '';
-  return '<section class="panel"><h3>Laatst behaald'+btn('page:medals',g.won+' van '+g.total,'ghost')+'</h3>'+g.latest.map(a=>btn('medal:'+a.id,badge(a)+'<span><b>'+esc(a.name)+'</b><sub>'+shortDate(a.day)+'</sub></span><small class="rar r-'+a.rarity+'">'+rarities[a.rarity]+'</small>','prize')).join('')+'</section>';
+  return '<section class="panel prizes"><h3>Laatst behaald'+btn('page:medals',g.won+' van '+g.total,'ghost')+'</h3>'+g.latest.map(a=>btn('medal:'+a.id,badge(a)+'<span><b>'+esc(a.name)+'</b><sub>'+shortDate(a.day)+'</sub></span><small class="rar r-'+a.rarity+'">'+rarities[a.rarity]+'</small>','prize')).join('')+'</section>';
 }
 function homePage(){
-  return playerBar()+'<div class="home"><div class="stack c1">'+dayPanel()+'</div><div class="stack c2">'+atlasCard()+weekNotes()+taskList()+'</div><div class="stack c3">'+ledCard()+healthPanel()+weekPanel()+goalsPanel()+prizePanel()+'</div></div>';
+  return playerBar()+'<div class="home"><div class="stack c1">'+dayPanel()+'</div><div class="stack c2">'+atlasCard()+weekNotes()+taskList()+goalsPanel()+'</div><div class="stack c3">'+healthPanel()+weekPanel()+ledCard()+prizePanel()+'</div></div>';
 }
 
 Object.assign(handlers,{

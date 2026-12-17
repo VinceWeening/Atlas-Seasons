@@ -21,7 +21,7 @@ const paths={
  homeFill:'M3 10.6 12 3l9 7.6V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',questFill:'M5 3h1.8v18H5zM6.8 4H18l-2.6 4.5L18 13H6.8z',chartFill:'M4 13h4v8H4zM10 8h4v13h-4zM16 3h4v18h-4z',userFill:'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM3.5 21a8.5 8.5 0 0 1 17 0z'
 };
 const icon=(k,cl='')=>'<svg class="icon '+cl+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+(paths[k]||paths.spark)+'"/></svg>';
-const logo='<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="8.5" fill="#83D4FF"/><ellipse cx="16" cy="16" rx="15" ry="5" fill="none" stroke="#F5F7FA" stroke-opacity=".55" stroke-width="1.3" transform="rotate(-22 16 16)"/></svg>';
+const logo='<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="8.5" fill="#83D4FF"/><ellipse cx="16" cy="16" rx="15" ry="5" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.3" transform="rotate(-22 16 16)"/></svg>';
 const orb='<span class="orb" aria-hidden="true"></span>';
 const skillIcons={Strength:'dumbbell',Endurance:'run',Engineering:'code',Knowledge:'book',Social:'users',Exploration:'compass',Finance:'coin',Discipline:'shield',Creativity:'camera',Lifestyle:'heart'};
 const skillClass=s=>'s-'+String(s??'').replace(/[^A-Za-z]/g,'');
@@ -34,7 +34,7 @@ function badge(a,won=Boolean(a.day)){
   const ramp='<defs><linearGradient id="'+id+'" x2="1" y2="1"><stop style="stop-color:var(--a)"/><stop offset="1" style="stop-color:var(--b)"/></linearGradient></defs>';
   const inside=won?ramp+'<path d="'+shape+'" fill="url(#'+id+')"/><path d="M40 4 71 22 40 40 9 22z" fill="#fff" opacity=".24"/><path d="M40 40 71 58 40 76z" opacity=".18"/>':
     hidden?ramp+'<path d="'+shape+'" fill="#121418" stroke="url(#'+id+')" stroke-width="2"/><text x="40" y="47" text-anchor="middle" font-size="20" font-weight="600" fill="#C9CED6">?</text>':
-    '<path d="'+shape+'" fill="#16181D" stroke="'+(a.value?'var(--rar)':'#30343D')+'" stroke-opacity="'+(a.value?.6:1)+'" stroke-width="2"/>';
+    '<path d="'+shape+'" fill="var(--bg-inset)" stroke="'+(a.value?'var(--rar)':'var(--line-strong)')+'" stroke-opacity="'+(a.value?.6:1)+'" stroke-width="2"/>';
   return '<span class="badge r-'+a.rarity+(won?'':' open')+(won||a.value?'':' none')+'"><svg viewBox="0 0 80 80" aria-hidden="true">'+inside+'</svg>'+(hidden?'':icon(a.icon))+'</span>';
 }
 // Andere schermbestanden hangen hier hun knoppen en formulieren aan.

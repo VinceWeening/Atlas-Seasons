@@ -90,7 +90,7 @@ function ledPanel(){
   return '<section class="panel narrow"><h3>Ledpaneel</h3><div id="led">'+(localMode?'<p>Draait Atlas op ZimaOS naast LED Studio, dan toont je ledpaneel overdag je level en XP, en een animatie bij een nieuw level of achievement.</p>':'<p>Ledpaneel ophalen…</p>')+'</div></section>';
 }
 // Is de stand onbekend, dan kun je allebei proberen.
-const ledButtons=i=>(i.on===true?'':btn('led-power:on',icon('panel')+'Aanzetten','primary'))+(i.on===false?'':btn('led-power:off','Uitzetten','soft'));
+const ledButtons=i=>(i.on===true?'':btn('led-power:on',icon('panel')+'Aanzetten','soft'))+(i.on===false?'':btn('led-power:off','Uitzetten','soft'));
 const ledText=i=>i.on===false&&i.reach===false?'Het paneel staat uit. Zet je laptop aan om het te bedienen.':ledStatus[i.status]||'Verbinden…';
 function ledCard(){
   const i=state.led;if(!i?.linked)return '';

@@ -94,7 +94,19 @@ const toneOf=i=>'tone'+i%8;
 let plannerData=null,plannerSelected='',plannerSource='',plannerShown='';
 const plannerView=()=>pref('plannerview')==='list'?'list':'week';
 // Onder deze breedte is het een telefoon of smalle tablet.
-const phone=()=>matchMedia('(max-width:899px)').matches;
+const phone=()=>matchMedia('(max-width:899px),(max-width:1000px) and (max-height:500px)').matches;
+// Op een telefoon rechtop past een hele week niet leesbaar naast elkaar. Dan zie je maandag tot en met donderdag, of de rest.
+const halved=()=>matchMedia('(max-width:599px)').matches;
+let half={week:'',late:false};
+const lateHalf=week=>half.week===week?half.late:mondayOf(state.now)===week&&between4(week);
+const between4=week=>(Date.parse(state.now)-Date.parse(week))/86400000>=4;
+const halfDays=(days,week)=>halved()?lateHalf(week)?days.slice(4):days.slice(0,4):days;
+function halfBar(week){
+  if(!halved())return '';
+  const name=(a,b)=>date(dayadd(week,a),{weekday:'short',day:'numeric'})+' – '+date(dayadd(week,b),{weekday:'short',day:'numeric'});
+  return '<div class="segment halves" role="group" aria-label="Deel van de week">'+btn('half:'+week+'|0',name(0,3),'','',pressed(!lateHalf(week)))+btn('half:'+week+'|1',name(4,6),'','',pressed(lateHalf(week)))+'</div>';
+}
+const halfDraw=()=>render(false);
 const weekSpan=w=>'Week '+weekNumber(w)+' · '+(w.slice(0,7)===dayadd(w,6).slice(0,7)?Number(w.slice(8)):shortDate(w))+' tot en met '+shortDate(dayadd(w,6));
 function plannerNav(){
   const monday=state.daily.week.week,short=d=>date(d,{day:'numeric',month:'short'});
@@ -105,7 +117,7 @@ function plannerPage(){
   plannerData=null;plannerSelected='';
   const view=plannerView();
   return '<section class="panel planner'+(view==='list'?' list':'')+(view==='week'||!phone()?' fill':'')+'"><div class="planBar"><div class="chipRow" id="planChips"></div><div class="actions">'+
-    choose('planner-view',[['week',icon('week')+'<span>Week</span>'],['list',icon('list')+'<span>Lijst</span>']],view)+(demo?'':small('page:agendas','gear','Agenda’s beheren'))+'</div><div class="placeBar"><p><b>Kies de begintijd</b><span> en sleep door als het langer duurt.</span></p>'+btn('event-form:','Zelf invullen','soft')+btn('event-place:','Annuleren','ghost')+'</div></div><div id="planDays"></div><div id="planRows"></div></section>';
+    choose('planner-view',[['week',icon('week')+'<span>Week</span>'],['list',icon('list')+'<span>Lijst</span>']],view)+(demo?'':small('page:agendas','gear','Agenda’s beheren'))+'</div><div class="placeBar"><p><b>Kies de begintijd</b><span> en sleep door als het langer duurt.</span></p>'+btn('event-form:','Zelf invullen','soft')+btn('event-place:','Annuleren','ghost')+'</div></div><div id="planHalf"></div><div id="planDays"></div><div id="planRows"></div></section>';
 }
 async function plannerLoad(){
   const target=$('#planDays'),monday=state.daily.week.week,known=knownSchedule(monday);
@@ -145,19 +157,19 @@ const countText=n=>n?n+(n===1?' afspraak':' afspraken'):'geen afspraken';
 function plannerRaster(data,cls=''){
   const monday=state.daily.week.week,box=$('#planDays');box.className='gridBox'+(cls?' '+cls:plannerShown===monday?'':' enter');
   if(!cls)plannerShown=monday;
-  return weekRaster(Array.from({length:7},(_,i)=>dayadd(monday,i)).map(d=>({date:d,head:btn('planner-day:'+d,dayHead(d),'head',date(d,{weekday:'long',day:'numeric',month:'long'})+(plannerData?' · '+countText(plannerRows(d).length):'')),events:eventsOf(data,d)})),state.now,{fit:box.clientHeight,from:7,to:23});
+  return weekRaster(halfDays(Array.from({length:7},(_,i)=>dayadd(monday,i)),monday).map(d=>({date:d,head:btn('planner-day:'+d,dayHead(d),'head',date(d,{weekday:'long',day:'numeric',month:'long'})+(plannerData?' · '+countText(plannerRows(d).length):'')),events:eventsOf(data,d)})),state.now,{fit:box.clientHeight,from:7,to:23});
 }
 function plannerDraw(){
   if(!plannerData?.sources.length||!$('#planDays'))return;
   const {sources,days}=plannerData;
   $('#planChips').innerHTML=plannerChips();
   if(plannerView()==='week'){
-    $('#planRows').innerHTML='';
+    $('#planRows').innerHTML='';$('#planHalf').innerHTML=halfBar(state.daily.week.week);
     // Het filter laat alleen afspraken weg, zodat elke agenda zijn eigen kleur houdt.
     $('#planDays').innerHTML=plannerRaster({sources:sources.map(s=>!plannerSource||s.id===plannerSource?s:{...s,events:[]})});
     return;
   }
-  $('#planDays').className='week';
+  $('#planDays').className='week';$('#planHalf').innerHTML='';
   $('#planDays').innerHTML=days.map(d=>{
     const list=plannerRows(d);
     return btn('planner-day:'+d,date(d,{weekday:'short'})+'<b>'+Number(d.slice(8))+'</b><i>'+[...new Set(list.map(e=>e.index))].slice(0,4).map(n=>'<em class="dot '+toneOf(n)+'"></em>').join('')+'</i>',
@@ -171,6 +183,7 @@ const dayList=d=>plannerRows(d).map(e=>{
   return btn(eventAct(s.id,e),'<time>'+when+'</time><span><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Telt niet mee')+(e.free?' · Vrij':'')+(s.trip&&!e.allDay?' · '+duration(s.trip)+' reizen':'')+'</sub></span>'+icon(eventLock(s,e)?'right':'edit'),'planEvent '+toneOf(e.index));
 }).join('')||'<p>Geen afspraken gevonden voor deze dag.</p>';
 Object.assign(handlers,{
+  half(arg){const [week,late]=arg.split('|');half={week,late:late==='1'};halfDraw();},
   'planner-view'(v){placeStop();set('plannerview',v);render(false);},
   'planner-source'(id){plannerSource=plannerSource===id?'':id;plannerDraw();},
   'planner-day'(d){

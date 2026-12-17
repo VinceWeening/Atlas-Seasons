@@ -253,6 +253,8 @@ document.addEventListener('keydown',e=>{
 let swipe=null,swipeBusy=false;
 // De week waar je heen veegt, of niets als die er niet is: Weekplan kent alleen deze en de volgende week.
 function swipeWeek(step){
+  // Eerst de andere helft van deze week, daarna pas de volgende.
+  if(swipe.box.id!=='planRows'&&halved()&&!(page==='planner'&&plannerView()==='list')&&lateHalf(shownWeek())!==step>0)return 'half';
   if(page==='planner')return dayadd(state.daily.week.week,7*step);
   const now=mondayOf(state.now),to=dayadd(planWeek(),7*step);
   return [now,dayadd(now,7)].includes(to)?to:'';
@@ -266,7 +268,8 @@ async function swipeTo(step,to,box){
   swipeBusy=true;root.dataset.turn=step>0?'next':'prev';
   box.classList.add('leaving');
   Object.assign(box.style,{transition:'transform .16s ease-in,opacity .16s ease-in',transform:'translateX('+-40*step+'%)',opacity:.15});
-  try{await (page==='planner'?action('week-shift:'+7*step):handlers['week-pick'](to));}
+  if(halved())half=to==='half'?{week:shownWeek(),late:step>0}:{week:to,late:step<0};
+  try{await (to==='half'?halfDraw():page==='planner'?action('week-shift:'+7*step):handlers['week-pick'](to));}
   catch(e){box.classList.remove('leaving');Object.assign(box.style,{transform:'',opacity:''});error(e);}
   finally{swipeBusy=false;setTimeout(()=>{if(!swipeBusy)root.removeAttribute('data-turn');},400);}
 }
@@ -286,7 +289,7 @@ document.addEventListener('pointermove',e=>{
     swipe.on=true;dragStop();
   }
   const step=dx<0?1:-1;
-  if(step!==swipe.step){swipe.step=step;swipe.to=swipeWeek(step);if(swipe.to)getSchedule(swipe.to).catch(()=>{});}
+  if(step!==swipe.step){swipe.step=step;swipe.to=swipeWeek(step);if(swipe.to&&swipe.to!=='half')getSchedule(swipe.to).catch(()=>{});}
   swipe.dx=dx;
   Object.assign(swipe.box.style,{transition:'none',transform:'translateX('+(swipe.to?dx:dx/5)+'px)',opacity:swipe.to?Math.max(.35,1-Math.abs(dx)/500):''});
 });

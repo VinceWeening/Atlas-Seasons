@@ -53,7 +53,7 @@ function haChart(points,unit){
   const first=points[0].at,last=points.at(-1).at;
   const path=points.map(p=>(4+392*(p.at-first)/(last-first||1))+','+(hi===lo?55:100-90*(p.value-lo)/(hi-lo))).join(' ');
   const stamp=t=>new Date(t).toLocaleString('nl-NL',{dateStyle:'short',timeStyle:'short'});
-  return '<p>Min. '+num(lo)+' · Max. '+num(hi)+' '+esc(unit)+' · '+points.length+' metingen</p><svg viewBox="0 0 400 110" width="100%" aria-label="Verloop"><polyline points="'+path+'" stroke="#3FA6E6" fill="none" stroke-width="2"/><circle cx="'+path.split(' ').at(-1).split(',')[0]+'" cy="'+path.split(',').at(-1)+'" r="3" fill="#3FA6E6"/></svg><sub>'+stamp(first)+' – '+stamp(last)+'</sub>';
+  return '<p>Min. '+num(lo)+' · Max. '+num(hi)+' '+esc(unit)+' · '+points.length+' metingen</p><svg viewBox="0 0 400 110" width="100%" aria-label="Verloop"><polyline points="'+path+'" stroke="var(--series)" fill="none" stroke-width="2"/><circle cx="'+path.split(' ').at(-1).split(',')[0]+'" cy="'+path.split(',').at(-1)+'" r="3" fill="var(--series)"/></svg><sub>'+stamp(first)+' – '+stamp(last)+'</sub>';
 }
 async function haAction(cmd,id){
   const data=inventoryData;

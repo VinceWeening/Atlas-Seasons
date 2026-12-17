@@ -36,6 +36,7 @@ const display=()=>pref('name')||'Speler';
 const initials=()=>esc(display().split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'S');
 const motion=()=>pref('motion')||(matchMedia('(prefers-reduced-motion: reduce)').matches?'calm':'full');
 const applyMotion=()=>{document.documentElement.className=motion();};
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>applyMotion());
 applyMotion();
 function toast(msg,act,label){
   clearTimeout(timer);const t=$('#toast');
@@ -90,7 +91,7 @@ async function load(){
 // Pagina's met eigen gegevens tonen eerst wat er al was en verversen daarna.
 const pageData={};
 const remote={week:()=>api('/ui/week-plan?week='+planWeek()),recap:()=>api('/ui/recaps'),quest:()=>api('/ui/challenges'),skills:()=>api('/ui/skills?date='+state.daily.day),medals:()=>api('/ui/medals'),season:()=>api('/ui/season?year='+seasonYear()),chart:()=>api('/ui/series?from='+state.year.year+'-01-01&to='+state.year.year+'-12-31')};
-const waiting='<section class="panel">Laden…</section>';
+const waiting='<section class="panel skel" role="status" aria-label="Laden"><i></i><i></i><i></i><i></i><i></i></section>';
 async function refresh(){
   const k=page;if(!remote[k])return;
   try{
@@ -164,6 +165,8 @@ function connections(){
 function show(title,html){
   modal.innerHTML='<header><h2>'+esc(title)+'</h2>'+small('close','close','Sluiten')+'</header>'+html+'<p class="warning" role="alert"></p>';
   if(!modal.open)modal.showModal();
+  // Geen kader om de sluitknop bij het openen. Met Tab ga je er gewoon heen.
+  if(document.activeElement?.dataset?.act==='close')modal.focus();
   modal.scrollTop=0;
 }
 async function source(k){
@@ -210,7 +213,7 @@ async function action(a){
     case 'health-detail':return healthDetail(arg);
     case 'week-shift':chosen=dayadd(d.day,Number(arg));await load();return;
     case 'close':modal.close();return;
-    case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);if(arg==='home'&&!demo)await load();return;
+    case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);$('main')?.classList.add('arrive');if(arg==='home'&&!demo)await load();return;
     case 'tailscale':if(await tailscale())await load();else toast('Dit Tailscale-account heeft geen toegang.');return;
     case 'logout':await api('/ui/logout',{});sessionStorage.removeItem('atlas');page='home';chosen='';login();return;
     case 'date':show('Kies een dag','<form id="date"><label>Datum<input type="date" name="date" required min="2000-01-03" max="2099-12-27" value="'+d.day+'"></label><div class="actions"><button class="primary">Bekijken</button>'+btn('pick:'+state.now,'Vandaag','soft')+'</div></form>');return;
@@ -296,7 +299,7 @@ document.addEventListener('submit',async ev=>{
 modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();celebrate();}});
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
 // Een melding opent de pagina waar hij over gaat.
-if(location.hash==='#week'){page='week';}
+{const to=location.hash.slice(1);if(Object.hasOwn(pages,to)&&!['house','agendas'].includes(to))page=to;}
 const asked=new URLSearchParams(location.search).get('wissel');
 if(asked)set('wissel',asked==='1'?'1':'');
 if(location.hash||asked)history.replaceState(null,'','/');

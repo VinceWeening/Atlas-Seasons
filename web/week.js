@@ -116,18 +116,18 @@ function weekRaster(days,now,{fit=0,from=8,to=22}={}){
   });
   const rows=all.flatMap(x=>x.rows),start=Math.min(from,...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(to,...rows.map(r=>Math.ceil(r.to/60))),top=Math.min(2,Math.max(...all.map(x=>x.top.length)));
   const room=fit-62-top*20,size=fit?Math.max(18,Math.floor(room/(stop-start))):36,high=Math.max(room,(stop-start)*size);
-  const y=m=>Math.round((m-start*60)*size/60),mobile=phone();
+  const y=m=>Math.round((m-start*60)*size/60),mobile=halved();
   const block=(r,day)=>{
     const height=Math.max(16,y(r.to)-y(r.from)-2),css='style="top:'+y(r.from)+'px;height:'+height+'px;left:'+100*r.lane/r.lanes+'%;width:calc('+100/r.lanes+'% - 2px)" title="'+esc(r.title)+' · '+hm(r.from)+'–'+hm(r.to)+(r.state?' · '+weekState[r.state].toLowerCase()+' · '+esc(r.text):r.title===r.name?'':' · '+esc(r.name))+'"';
     // De titel krijgt precies zoveel regels als er passen. Op een telefoon is er geen ruimte voor de tijd.
-    const lines=Math.max(1,Math.floor(mobile?(height-4)/12:(height-(height>=34?24:8))/15.6));
+    const lines=Math.max(1,Math.floor(mobile?(height-6)/15:(height-(height>=34?24:8))/15.6));
     const text='<b style="--lines:'+lines+'">'+esc(r.title)+'</b>'+(height>=34?'<time>'+hm(r.from)+(height>=48&&r.lanes===1?'–'+(r.to===1440?'24.00':hm(r.to)):'')+'</time>':'')+(height>=76&&!r.state&&r.title!==r.name?'<sub>'+esc(r.name)+'</sub>':'');
     // 'can' kun je verplaatsen, 'size' ook korter of langer maken.
     const can=r.state?r.state==='done'?'':' can':r.fixed||r.first!==day?'':r.last===day?' can size':' can';
     return tripMarks(r,y)+btn(r.act,text,'block '+r.tone+(height<34?' flat':'')+(height<22?' tiny':'')+(r.lanes>1?' narrow':'')+can+(r.act===dragAct?' saving':'')+(r.state?' mine '+r.state+(r.clash?' clash':''):' ev'),'',css);
   };
   const clockNow=minuteOf(Date.now()),line=clockNow>start*60&&clockNow<stop*60?'<div class="nowLine" style="top:'+y(clockNow)+'px"></div>':'';
-  return '<div class="weekGrid" data-from="'+start+'" data-to="'+stop+'" data-size="'+size+'" style="--size:'+size+'px;--top:'+top+';--high:'+high+'px"><div class="hours">'+Array.from({length:stop-start+1},(_,i)=>'<span style="top:'+i*size+'px">'+String(start+i).padStart(2,'0')+'<em>.00</em></span>').join('')+'</div>'+
+  return '<div class="weekGrid'+(days.length<7?' part':'')+'" data-from="'+start+'" data-to="'+stop+'" data-size="'+size+'" style="--cols:'+days.length+';--size:'+size+'px;--top:'+top+';--high:'+high+'px"><div class="hours">'+Array.from({length:stop-start+1},(_,i)=>'<span style="top:'+i*size+'px">'+String(start+i).padStart(2,'0')+'<em>.00</em></span>').join('')+'</div>'+
     all.map(x=>'<div class="col'+(x.past?' past':'')+(x.date===now?' today':'')+'" data-date="'+x.date+'">'+x.head+'<div class="top">'+(x.top.length>2?x.top[0]+'<i>+'+(x.top.length-1)+' andere</i>':x.top.join(''))+'</div><div class="cells">'+x.rows.map(r=>block(r,x.date)).join('')+(x.date===now?line:'')+'</div></div>').join('')+'</div>';
 }
 // De lijn van nu schuift elke minuut mee.
@@ -149,12 +149,12 @@ function weekCalendar(data,plan,items){
   const blind=schedule.sources.filter(s=>s.blind&&s.events.length).length;
   const foot=(plan.short?'<p>'+(plan.short===1?'Eén challenge past':plan.short+' challenges passen')+' niet in je vrije tijd, met de reistijd erbij. Kies een lichtere modus of plan die zelf op Vandaag.</p>':'')+
     (blind&&!demo?'<p>Google geeft van '+(blind===1?'één agenda':blind+' agenda’s')+' alleen bezette tijden door.</p>'+btn('planning-on',icon('calendar')+'Afspraaktitels tonen','ghost'):'')+planningState(state.planning);
-  return '<section class="panel weekCal"><div class="planBar"><div class="chipRow">'+weekLegend(items)+'</div><span class="legendRow"><small><i class="key mine"></i>Voorstel</small><small><i class="key booked"></i>Gepland</small></span></div><div class="gridBox" id="weekBox"></div>'+(foot?'<div class="gridFoot">'+foot+'</div>':'')+'</section>';
+  return '<section class="panel weekCal"><div class="planBar"><div class="chipRow">'+weekLegend(items)+'</div><span class="legendRow"><small><i class="key mine"></i>Voorstel</small><small><i class="key booked"></i>Gepland</small></span></div>'+halfBar(data.week)+'<div class="gridBox" id="weekBox"></div>'+(foot?'<div class="gridFoot">'+foot+'</div>':'')+'</section>';
 }
 // De hoogte is pas bekend als de pagina staat. Daarom komt het raster er als laatste in.
 function weekDraw(){
   const box=$('#weekBox');
-  if(box&&weekDays)box.innerHTML=weekRaster(weekDays,state.now,{fit:box.clientHeight,from:7,to:23});
+  if(box&&weekDays)box.innerHTML=weekRaster(halfDays(weekDays,planWeek()),state.now,{fit:box.clientHeight,from:7,to:23});
 }
 const weekGoals=goals=>'<section class="panel weekGoals"><h3>Weekdoelen<small>minimum · doel · maximum</small></h3>'+goals.map(([r,n])=>'<div class="weekGoal '+skillClass(r.skill)+'"><span><b>'+esc(r.label)+'</b><sub><i class="dot"></i>'+esc(r.skill)+(r.count?' · '+r.count+' gedaan':'')+'</sub></span>'+
   '<small class="mono">'+Math.min(n,r.goals.recovery)+' · <b>'+n+'</b> · '+Math.max(n,r.goals.push)+'</small><span class="stepper">'+btn('week-goal:'+r.id+'|-1',icon('minus'),'small','Minder '+r.label,n<1?'disabled':'')+btn('week-goal:'+r.id+'|1',icon('plus'),'small','Meer '+r.label,n>6?'disabled':'')+'</span></div>').join('')+'</section>';
