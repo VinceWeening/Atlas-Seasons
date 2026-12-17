@@ -116,7 +116,7 @@ function weekRaster(days,now,{fit=0,from=8,to=22}={}){
   });
   const rows=all.flatMap(x=>x.rows),start=Math.min(from,...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(to,...rows.map(r=>Math.ceil(r.to/60))),top=Math.min(2,Math.max(...all.map(x=>x.top.length)));
   const room=fit-62-top*20,size=fit?Math.max(18,Math.floor(room/(stop-start))):36,high=Math.max(room,(stop-start)*size);
-  const y=m=>Math.round((m-start*60)*size/60),mobile=halved();
+  const y=m=>Math.round((m-start*60)*size/60),mobile=narrow();
   const block=(r,day)=>{
     const height=Math.max(16,y(r.to)-y(r.from)-2),css='style="top:'+y(r.from)+'px;height:'+height+'px;left:'+100*r.lane/r.lanes+'%;width:calc('+100/r.lanes+'% - 2px)" title="'+esc(r.title)+' · '+hm(r.from)+'–'+hm(r.to)+(r.state?' · '+weekState[r.state].toLowerCase()+' · '+esc(r.text):r.title===r.name?'':' · '+esc(r.name))+'"';
     // De titel krijgt precies zoveel regels als er passen. Op een telefoon is er geen ruimte voor de tijd.

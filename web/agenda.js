@@ -95,16 +95,18 @@ let plannerData=null,plannerSelected='',plannerSource='',plannerShown='';
 const plannerView=()=>pref('plannerview')==='list'?'list':'week';
 // Onder deze breedte is het een telefoon of smalle tablet.
 const phone=()=>matchMedia('(max-width:899px),(max-width:1000px) and (max-height:500px)').matches;
-// Op een telefoon rechtop past een hele week niet leesbaar naast elkaar. Dan zie je maandag tot en met donderdag, of de rest.
-const halved=()=>matchMedia('(max-width:599px)').matches;
+// Op een telefoon rechtop staat de hele week naast elkaar. Wil je grotere tekst, dan kies je een halve week.
+const narrow=()=>matchMedia('(max-width:599px)').matches;
+const halved=()=>narrow()&&pref('weekdeel')==='half';
 let half={week:'',late:false};
 const lateHalf=week=>half.week===week?half.late:mondayOf(state.now)===week&&between4(week);
 const between4=week=>(Date.parse(state.now)-Date.parse(week))/86400000>=4;
 const halfDays=(days,week)=>halved()?lateHalf(week)?days.slice(4):days.slice(0,4):days;
 function halfBar(week){
-  if(!halved())return '';
-  const name=(a,b)=>date(dayadd(week,a),{weekday:'short',day:'numeric'})+' – '+date(dayadd(week,b),{weekday:'short',day:'numeric'});
-  return '<div class="segment halves" role="group" aria-label="Deel van de week">'+btn('half:'+week+'|0',name(0,3),'','',pressed(!lateHalf(week)))+btn('half:'+week+'|1',name(4,6),'','',pressed(lateHalf(week)))+'</div>';
+  if(!narrow())return '';
+  const on=part=>pressed(halved()?part===Number(lateHalf(week)):part===null);
+  const name=(a,b)=>date(dayadd(week,a),{weekday:'short'})+' – '+date(dayadd(week,b),{weekday:'short'});
+  return '<div class="segment halves" role="group" aria-label="Deel van de week">'+btn('half:'+week+'|all','Hele week','','',on(null))+btn('half:'+week+'|0',name(0,3),'','',on(0))+btn('half:'+week+'|1',name(4,6),'','',on(1))+'</div>';
 }
 const halfDraw=()=>render(false);
 const weekSpan=w=>'Week '+weekNumber(w)+' · '+(w.slice(0,7)===dayadd(w,6).slice(0,7)?Number(w.slice(8)):shortDate(w))+' tot en met '+shortDate(dayadd(w,6));
@@ -183,7 +185,7 @@ const dayList=d=>plannerRows(d).map(e=>{
   return btn(eventAct(s.id,e),'<time>'+when+'</time><span><b>'+esc(e.title||s.name)+'</b><sub>'+esc(s.name)+(s.busy?'':' · Telt niet mee')+(e.free?' · Vrij':'')+(s.trip&&!e.allDay?' · '+duration(s.trip)+' reizen':'')+'</sub></span>'+icon(eventLock(s,e)?'right':'edit'),'planEvent '+toneOf(e.index));
 }).join('')||'<p>Geen afspraken gevonden voor deze dag.</p>';
 Object.assign(handlers,{
-  half(arg){const [week,late]=arg.split('|');half={week,late:late==='1'};halfDraw();},
+  half(arg){const [week,late]=arg.split('|');set('weekdeel',late==='all'?'':'half');half={week,late:late==='1'};halfDraw();},
   'planner-view'(v){placeStop();set('plannerview',v);render(false);},
   'planner-source'(id){plannerSource=plannerSource===id?'':id;plannerDraw();},
   'planner-day'(d){
