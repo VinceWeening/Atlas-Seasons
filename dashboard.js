@@ -11,7 +11,7 @@ import {add,between,monday} from './base.js';
 import {evidence,rewards,season,xpByEffort} from './rules.js';
 import {goalMetrics} from './season.js';
 
-export const files=new Map([['/','index.html'],...['style.css','theme.js','touch.js','app.js','home.js','agenda.js','art.js','planet.js','feel.js','rituals.js','today.js','quests.js','season.js','player.js','plan.js','events.js','drag.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','icon-mask.png','start-1320x2868.png','start-1260x2736.png','start-1206x2622.png','start-1290x2796.png','start-1179x2556.png','start-1170x2532.png','start-1284x2778.png','start-1125x2436.png','start-1242x2688.png','start-828x1792.png','start-750x1334.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
+export const files=new Map([['/','index.html'],...['style.css','theme.js','touch.js','app.js','home.js','agenda.js','art.js','planet.js','feel.js','rituals.js','settings.js','today.js','quests.js','season.js','player.js','plan.js','events.js','drag.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','icon-mask.png','start-1320x2868.png','start-1260x2736.png','start-1206x2622.png','start-1290x2796.png','start-1179x2556.png','start-1170x2532.png','start-1284x2778.png','start-1125x2436.png','start-1242x2688.png','start-828x1792.png','start-750x1334.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
 const types={html:'text/html',css:'text/css',js:'text/javascript',webmanifest:'application/manifest+json',png:'image/png',woff2:'font/woff2'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');

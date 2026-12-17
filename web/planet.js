@@ -103,7 +103,9 @@ void main(){
   }
   function draw(full=true){
     if(!box?.isConnected||broken)return;
-    const f=draw.facts,side=Math.round(box.clientWidth*1.9*Math.min(devicePixelRatio||1,2)*(full?1:sharp));
+    // Zuinig tekent met minder punten en zonder retina. Zo spaart een oudere telefoon zijn batterij.
+    const q=pref('planet')==='saver'?.55:pref('planet')==='balanced'?.8:1,dpr=pref('planet')==='saver'?1:Math.min(devicePixelRatio||1,2);
+    const f=draw.facts,side=Math.round(box.clientWidth*1.9*dpr*q*(full?1:sharp));
     if(!side)return;
     paint(side,f);
     const view=box.querySelector('canvas');if(!view)return;
@@ -121,7 +123,7 @@ void main(){
   }
   const go=()=>{if(!frame){if(Math.abs(pace)<=.012&&!drag)return draw();last=performance.now();frame=requestAnimationFrame(tick);}};
   // Een zetje: de planeet draait door en komt uit zichzelf tot rust.
-  function push(v=1.1){if(motion()!=='full')return;pace=Math.max(-5,Math.min(5,pace+v));go();}
+  function push(v=1.1){if(motion()!=='full'||pref('planet')==='saver')return;pace=Math.max(-5,Math.min(5,pace+v));go();}
   function mount(fresh){
     const open=[...document.querySelectorAll('dialog[open] [data-globe]')].at(-1),next=open??root.querySelector('[data-globe]');
     if(!next){box=null;return;}
@@ -198,6 +200,8 @@ function skyHero(){
   const g=state.game,d=state.daily,w=d.week.routines,count=w.reduce((n,r)=>n+Math.min(r.count,r.target),0),target=w.reduce((n,r)=>n+r.target,0);
   const kpi=(k,label,v)=>'<span>'+label+'<b data-roll="'+k+'">'+v+'</b></span>';
   const why=perfect(),rest=g.rest?.length?' · rustdag gebruikt':'';
+  if(pref('hero')==='compact')return '<section class="sky flat" aria-label="Level '+g.level+'">'+btn('page:user','<small>Level</small><b class="lvl" data-roll="lvl">'+g.level+'</b><span class="rankLine">'+esc(g.rank)+'</span><span class="streakLine">'+icon('bolt')+'<b data-roll="streak">'+g.streak+'</b> '+(g.streak===1?'dag':'dagen')+' op rij'+rest+'</span>','skyText','Profiel openen, level '+g.level)+
+    '<div class="skyXp"><div class="mono"><span><b data-roll="xp">'+num(g.into)+'</b> / '+num(g.need)+' XP</span><span>nog '+num(g.need-g.into)+'</span></div>'+meter(g.into,g.need,'XP naar level '+(g.level+1))+'</div></section>';
   return '<section class="sky" aria-label="Je planeet, level '+g.level+'">'+stars(state.year.completed)+comet(why)+
     '<div class="orbit"><i class="path"></i>'+globeSlot()+btn('planet','','globeTap','Je planeet bekijken')+moons()+goalMoons()+'</div>'+
     btn('page:user','<small>Level</small><b class="lvl" data-roll="lvl">'+g.level+'</b><span class="rankLine">'+esc(g.rank)+(g.title?'<i>'+esc(g.title)+'</i>':'')+'</span>'+(state.year.completed?'<span class="streakLine">'+icon('bolt')+'<b data-roll="streak">'+g.streak+'</b> '+(g.streak===1?'dag':'dagen')+' op rij'+rest+'</span>'+(why?'<span class="cometLine">'+icon('spark')+esc(why)+'</span>':''):'<span class="firstStep">Je eerste challenge geeft je planeet kleur.</span>'),'skyText','Profiel openen, level '+g.level+', '+g.rank)+

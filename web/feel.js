@@ -72,8 +72,10 @@ async function travel(go,to){
 }
 function buzz(kind){
   // In de iPhone-app geeft de schil een tik. Op Android doet de browser dat.
-  try{window.webkit?.messageHandlers?.haptic?.postMessage(kind);}catch{}
-  if(lively())navigator.vibrate?.(kind==='level'?[18,60,30]:12);
+  if(pref('haptics')!=='off'){
+    try{window.webkit?.messageHandlers?.haptic?.postMessage(kind);}catch{}
+    if(lively())navigator.vibrate?.(kind==='level'?[18,60,30]:12);
+  }
   sound(kind);
 }
 // Geluid staat standaard uit. Aan in Instellingen: een zacht tikje bij een vinkje en drie tonen bij een nieuw level.
@@ -124,6 +126,8 @@ function levelCheck(){
   levelShow(Number(level));return true;
 }
 function levelShow(from){
+  // Beloningen als melding: geen volledig scherm, wel een tik en een korte melding.
+  if(pref('rewards')==='quiet'){buzz('level');toast('Level '+state.game.level+' · '+state.game.rank);globe.push(2);return;}
   const g=state.game,before=ranks.findLast(([,n])=>from>=n)[0],up=before!==g.rank;
   revealed=[];reveal.className='level';reveal.style.setProperty('--rar',rankTone[g.rank]??'#83D4FF');
   const high=up?'<small>Nieuwe rang op level</small>':'';

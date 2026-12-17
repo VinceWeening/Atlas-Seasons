@@ -30,7 +30,7 @@ function keyboard(){
 if(view){view.addEventListener('resize',keyboard);view.addEventListener('scroll',keyboard);}
 // iOS zet een app op de achtergrond stil. Kom je terug, dan ververst Atlas meteen.
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&state&&!document.querySelector('dialog[open]')&&Date.now()-state.loaded>30000&&['link','home','week'].includes(page))poll();
+  if(!document.hidden&&pref('refresh')!=='off'&&state&&!document.querySelector('dialog[open]')&&Date.now()-state.loaded>30000&&['link','home','week'].includes(page))poll();
 });
 // Zonder deze luisteraar toont Safari niet dat je een knop indrukt.
 document.addEventListener('touchstart',()=>{},{passive:true});

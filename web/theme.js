@@ -7,5 +7,11 @@ function applyTheme(){
   document.documentElement.dataset.theme=light?'light':'dark';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',light?'#F2F4F7':'#0B0C0F');
 }
-applyTheme();
+// Accentkleur, tekstgrootte, dichtheid en sterren staan ook vóór het eerste beeld goed.
+const looks={accent:['ice','mint','violet','amber','rose'],size:['s','m','l','xl'],density:['roomy','compact'],stars:['on','off']};
+function applyLook(){
+  const root=document.documentElement;
+  for(const [k,options] of Object.entries(looks)){const v=localStorage.getItem('atlas-'+k);root.dataset[k]=options.includes(v)?v:options[k==='size'?1:0];}
+}
+applyTheme();applyLook();
 lightNow.addEventListener('change',applyTheme);

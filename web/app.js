@@ -311,7 +311,7 @@ modal.addEventListener('close',()=>{setTimeout(()=>{if(!modal.open)modal.replace
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
 // Een melding opent de pagina waar hij over gaat.
 const linked=()=>{const to=location.hash.slice(1);return Object.hasOwn(pages,to)&&!['house','agendas'].includes(to)?to:null;};
-page=linked()??page;
+page=linked()??(['home','week','quest','chart','planner'].includes(pref('start'))?pref('start'):page);
 // Een widget of snelkoppeling opent een scherm terwijl Atlas al draait.
 addEventListener('hashchange',()=>{const to=linked();history.replaceState(null,'','/');if(to&&state)action('page:'+to);});
 const asked=new URLSearchParams(location.search).get('wissel');

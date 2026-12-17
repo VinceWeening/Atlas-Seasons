@@ -103,13 +103,6 @@ function profilePage(){
     '<div class="trio"><div><b>'+g.streak+'</b>Dagen op rij</div><div><b>'+num(y.completed)+'</b>Voltooid</div><div><b>'+(g.nextRank?'lv '+g.nextRank.from:'—')+'</b>'+(g.nextRank?esc(g.nextRank.name):'Hoogste rang')+'</div></div></section>'+prizePanel()+'</div>'+
     '<section class="panel"><div class="menuList">'+item('skills','skills','Tien skills met een eigen level')+item('medals','trophy',g.won+' van '+g.total+' verzameld')+item('planner','calendar','Je week in één overzicht')+item('week','week','Modus, doelen en voorstellen')+item('recap','play','Je week, maand en seizoen terugkijken')+item('link','link',active+' actief'+(errors?' · '+errors+' controleren':''))+item('gear','gear','Naam, thema, meldingen en back-ups')+'</div></section></div>';
 }
-function prefsPage(){
-  return '<div class="settings"><form class="panel narrow" id="prefs"><h3>Weergave</h3><p>Deze voorkeuren gelden voor dit apparaat.</p><label>Weergavenaam<input name="name" maxlength="28" required autocomplete="off" value="'+esc(display())+'"></label>'+
-    '<fieldset><legend>Thema</legend>'+picks('theme',[['dark','Donker'],['light','Licht'],['auto','Automatisch']],themePick())+'</fieldset><fieldset><legend>Beweging</legend>'+picks('motion',[['full','Volledig'],['calm','Rustig'],['still','Uit']],motion())+'</fieldset><fieldset><legend>Geluid</legend>'+picks('sound',[['off','Uit'],['on','Aan']],pref('sound')==='on'?'on':'off')+'</fieldset><div class="actions"><button class="primary">Opslaan</button>'+(demo||state.game.latest.length?btn('replay','Voorbeeld bekijken','ghost'):'')+'</div></form>'+
-    alertsPanel()+ledPanel()+
-    '<section class="panel narrow"><h3>Back-ups</h3><div id="backups">'+(demo?'<p>De demo bewaart niets.</p>':'<p>Back-ups ophalen…</p>')+'</div></section>'+
-    (demo?'':'<section class="panel narrow"><h3>Account<small>Atlas '+esc(state.daily.version)+'</small></h3><div class="actions">'+btn('page:link','Koppelingen','soft')+btn('logout','Afmelden','ghost')+'</div></section>')+'</div>';
-}
 async function backupLoad(){
   const target=$('#backups');if(demo||!target)return;
   try{
@@ -142,6 +135,7 @@ function celebrate(){
   if(!fresh.length||document.querySelector('dialog[open]')||document.hidden)return;
   const list=fresh.length>3?fresh:fresh.slice(0,1);
   for(const a of list)shown.add(a.id);
+  if(pref('rewards')==='quiet'){toast((list.length>1?list.length+' achievements':'Achievement: '+list[0].name)+' · +'+num(list.reduce((n,a)=>n+a.xp,0))+' XP','page:medals','Bekijken');api('/ui/seen',{ids:list.map(a=>a.id)}).catch(error);return;}
   showReveal(list);
 }
 reveal.addEventListener('close',()=>{
@@ -161,6 +155,3 @@ Object.assign(handlers,{
   'medal-filter'(v){medalFilter=v;render(false);},
   trend(v){trend=v;render(false);}
 });
-submits.prefs=b=>{
-  set('name',b.name.trim()||'Speler');set('motion',b.motion);set('sound',b.sound==='on'?'on':'off');if(b.sound==='on')sound('tick');set('theme',b.theme);applyMotion();applyTheme();render();toast('Opgeslagen');
-};

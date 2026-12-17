@@ -722,3 +722,37 @@ main [data-globe]{view-transition-name:planet}html:has(dialog[open]) main [data-
 .focusPick input:checked+span:after{content:"✓";font-size:12px}
 .focusPick input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .still .comet.fly{animation:none}
+
+/* Weergavekeuzes uit Instellingen. */
+[data-accent=mint]{--accent:#7FE6C0;--ice:127 230 192}[data-accent=violet]{--accent:#B4A2FF;--ice:180 162 255}[data-accent=amber]{--accent:#FFC870;--ice:255 200 112}[data-accent=rose]{--accent:#FF9CC8;--ice:255 156 200}
+[data-theme=light][data-accent=mint]{--accent:#0B6B4A;--ice:11 107 74}[data-theme=light][data-accent=violet]{--accent:#5B3FD1;--ice:91 63 209}[data-theme=light][data-accent=amber]{--accent:#8A5300;--ice:138 83 0}[data-theme=light][data-accent=rose]{--accent:#A8326B;--ice:168 50 107}
+[data-size=s]{zoom:.92}[data-size=l]{zoom:1.1}[data-size=xl]{zoom:1.22}
+[data-density=compact] .panel{padding:12px 14px;border-radius:14px}[data-density=compact] .stack,[data-density=compact] .home{gap:10px}[data-density=compact] .task{min-height:50px}[data-density=compact] .sky{margin-bottom:10px}[data-density=compact] h3{margin-bottom:8px}
+[data-stars=off] .stars{display:none}
+.sky.flat{display:flex;align-items:center;gap:24px;min-height:0;padding-block:16px}.sky.flat .skyText .lvl{font-size:44px;margin:0}.sky.flat .skyText{display:grid;grid-template-columns:auto auto;align-items:end;gap:0 14px}.sky.flat .skyText small{grid-column:1/-1}.sky.flat .skyXp{flex:1;display:block;margin:0}
+@media(max-width:899px){.sky.flat{flex-direction:column;align-items:stretch;gap:10px;padding:14px 4px}}
+
+/* Instellingen: navigatie links op een groot scherm, bovenaan op een telefoon. Elke regel: uitleg links, keuze rechts. */
+.settings2{display:grid;grid-template-columns:200px minmax(0,760px);gap:24px;align-items:start}
+.setNav{position:sticky;top:20px;display:grid;gap:2px}
+.setNav button{justify-content:flex-start;gap:11px;min-height:42px;padding:0 12px;border-radius:11px;font-size:14px;font-weight:500;color:var(--text-2)}
+.setNav button:hover{background:rgb(var(--ink)/.05);color:var(--text)}.setNav .icon{width:17px;height:17px}
+.setMain,.setBody{display:grid;gap:16px;min-width:0}
+.setGroup{scroll-margin-top:16px}.setGroup h3{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.setGroup h3 small{font-weight:400;color:var(--text-2);font-size:13px}
+.setRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;align-items:center;padding:14px 0;border-top:1px solid var(--line-subtle)}
+.setText b{font-size:15px;font-weight:600}.setText p{margin:3px 0 0;font-size:13px;color:var(--text-2);max-width:40ch}
+.setRow .pick{justify-content:flex-end}.setMore{grid-column:1/-1;display:flex;justify-content:flex-end;margin-top:-4px}
+.setName{display:grid;gap:6px;margin:4px 0 14px;font-size:15px;font-weight:600}
+.setNote{margin:12px 0 0;font-size:13px;color:var(--text-2)}
+.swatch{width:14px;height:14px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px rgb(var(--ink)/.25)}
+.themeDot{width:14px;height:14px;border-radius:50%;border:1px solid var(--line-strong)}.themeDot.dark{background:#0B0C0F}.themeDot.light{background:#F2F4F7}.themeDot.auto{background:linear-gradient(90deg,#0B0C0F 50%,#F2F4F7 50%)}
+.aa{font-weight:600;line-height:1}.aa.s{font-size:11px}.aa.m{font-size:13px}.aa.l{font-size:15px}.aa.xl{font-size:17px}
+.setAccount{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line-subtle);font-size:13px;color:var(--text-2)}
+.setSaved{position:fixed;right:24px;bottom:24px;margin:0;padding:8px 14px;border-radius:999px;background:var(--raised);border:1px solid var(--line-strong);font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}.setSaved.on{opacity:1}
+@media(max-width:1100px){.settings2{grid-template-columns:minmax(0,1fr)}.setNav{position:sticky;top:0;z-index:5;display:flex;overflow-x:auto;gap:6px;margin:0 -4px;padding:8px 4px;background:var(--bg);scrollbar-width:none}.setNav button{flex:none;min-height:40px;border:1px solid var(--line);background:var(--surface)}}
+@media(max-width:640px){.setRow{grid-template-columns:minmax(0,1fr)}.setRow .pick{justify-content:flex-start}.setMore{justify-content:flex-start;margin-top:0}.setSaved{bottom:calc(96px + env(safe-area-inset-bottom));right:50%;translate:50% 0}}
+.pick span.aa{display:inline;min-height:0;padding:0;border:0;background:none;color:inherit;width:auto}
+.setName{color:var(--text)}.setName input{font-weight:500}
+@media(max-width:1100px){.setNav{margin:0 -20px;padding:8px 20px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}}
+.sky.flat .skyText{grid-template-columns:auto auto;grid-template-rows:auto auto auto;justify-content:start}.sky.flat .skyText .lvl{grid-row:2/4}.sky.flat .rankLine{grid-column:2;grid-row:2;align-self:end}.sky.flat .streakLine{grid-column:2;grid-row:3;margin:0}
+@media(max-width:1100px){.setNav{margin:0;padding:8px 0;max-width:100%}.setNav button{min-height:44px}}
