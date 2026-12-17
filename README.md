@@ -1,4 +1,4 @@
-# Atlas Seasons · 0.18.0
+# Atlas Seasons · 0.18.1
 
 Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
