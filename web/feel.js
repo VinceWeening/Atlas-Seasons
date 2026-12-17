@@ -58,6 +58,18 @@ function spark(x,y,tone,n=10,far=46){
   }
   setTimeout(()=>box.remove(),760);
 }
+// Van scherm wisselen. Staat je planeet op allebei, dan vliegt hij naar zijn nieuwe plek.
+// Tik je snel door, dan telt alleen de laatste tik.
+let trip=null,wish=null;
+async function travel(go,to){
+  wish=go;
+  while(trip)await trip;
+  if(wish!==go)return;
+  if(!lively()||document.hidden||to===page||!document.startViewTransition)return go();
+  const t=document.startViewTransition(go);t.ready.catch(()=>{});t.finished.catch(()=>{});
+  trip=t.updateCallbackDone.catch(()=>{}).then(()=>{trip=null;});
+  await t.updateCallbackDone;
+}
 function buzz(kind){
   // In de iPhone-app geeft de schil een tik. Op Android doet de browser dat.
   try{window.webkit?.messageHandlers?.haptic?.postMessage(kind);}catch{}

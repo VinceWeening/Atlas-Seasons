@@ -46,10 +46,11 @@ void main(){
  }
  gl_FragColor=o;
 }`;
-  let cv,gl,at={},spin=0,pace=0,last=0,frame=0,box=null,broken=false;
+  let cv,gl,at={},spin=0,pace=0,last=0,sharp=1,slow=0,frame=0,box=null,broken=false;
   const rgbOf=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
   function start(){
-    cv=document.createElement('canvas');cv.setAttribute('aria-hidden','true');
+    // Dit vlak blijft buiten beeld. Safari toont een WebGL-vlak niet meer nadat het van plek wisselt, daarom krijgt elke plek een eigen kopie.
+    cv=document.createElement('canvas');
     gl=cv.getContext('webgl',{alpha:true,antialias:false,powerPreference:'low-power'});
     if(!gl){broken=true;return;}
     const build=()=>{
@@ -73,6 +74,8 @@ void main(){
     const shares=rows.map(([k,x])=>[k,x.xp/sum]);
     const tone=[],upto=[];
     for(let i=0;i<10;i++){const s=shares[i]??['Lifestyle',0];n+=s[1];tone.push(...rgbOf(skillTone[s[0]]));upto.push(i>=shares.length-1?2:n);}
+    // Zonder XP is de planeet nog kaal gesteente. De eerste challenge geeft kleur.
+    if(!shares.length)for(let i=0;i<30;i++)tone[i]=[.46,.50,.56][i%3];
     let seed=7;for(const c of display())seed=(seed*31+c.charCodeAt(0))%997;
     return {tone,upto,shares,seed:seed/61,level:g.level,rank:g.rank,streak:g.streak};
   }
@@ -81,22 +84,27 @@ void main(){
     const now=new Date(),h=now.getHours()+now.getMinutes()/60,day=h>=7&&h<19,x=day?-.72+1.1*(h-7)/12:-.80,y=.46,z=day?.62:.30,l=Math.hypot(x,y,z);
     return [x/l,y/l,z/l];
   }
-  function draw(){
+  function draw(full=true){
     if(!box?.isConnected||broken)return;
-    const f=draw.facts,side=Math.round(box.clientWidth*1.9*Math.min(devicePixelRatio||1,2));
+    const f=draw.facts,side=Math.round(box.clientWidth*1.9*Math.min(devicePixelRatio||1,2)*(full?1:sharp));
     if(!side)return;
     if(cv.width!==side||cv.height!==side){cv.width=cv.height=side;gl.viewport(0,0,side,side);}
     gl.uniform2f(at.res,side,side);gl.uniform1f(at.dusk,document.documentElement.dataset.theme==='light'?.5:.035);gl.uniform1f(at.spin,spin);gl.uniform1f(at.seed,f.seed);gl.uniform1f(at.sea,.535-.075*Math.min(1,f.level/40));
     gl.uniform1f(at.lights,Math.min(1,f.streak/30));gl.uniform1f(at.ring,f.level>=10?1:0);gl.uniform3fv(at.sun,sunAt());
     gl.uniform3fv(at.ringTone,rgbOf(rankTone[f.rank]??'#C9D0DA'));gl.uniform3fv(at.tone,f.tone);gl.uniform1fv(at.upto,f.upto);
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
+    const view=box.querySelector('canvas');if(!view)return;
+    if(view.width!==side||view.height!==side)view.width=view.height=side;
+    const pen=view.getContext('2d');pen.globalCompositeOperation='copy';pen.drawImage(cv,0,0);
   }
   function tick(t){
     frame=0;if(!box?.isConnected||document.hidden)return;
-    const dt=Math.min(.05,(t-last)/1000);last=t;
+    const took=t-last,dt=Math.min(.05,took/1000);last=t;
+    // Haalt het toestel geen vloeiend beeld, dan tekent de planeet met minder punten.
+    slow=took>24&&took<250?slow+1:Math.max(0,slow-1);if(slow>7&&sharp>.5){sharp*=.75;slow=0;}
     if(!drag){spin+=pace*dt;pace*=Math.exp(-dt*1.15);}
-    draw();
-    if(drag||Math.abs(pace)>.012)go();
+    const on=drag||Math.abs(pace)>.012;draw(!on);
+    if(on)go();
   }
   const go=()=>{if(!frame){if(Math.abs(pace)<=.012&&!drag)return draw();last=performance.now();frame=requestAnimationFrame(tick);}};
   // Een zetje: de planeet draait door en komt uit zichzelf tot rust.
@@ -106,7 +114,7 @@ void main(){
     if(!next){box=null;return;}
     if(!cv)start();
     box=next;if(broken)return;
-    if(cv.parentNode!==box)box.append(cv);
+    if(!box.querySelector('canvas')){const view=document.createElement('canvas');view.setAttribute('aria-hidden','true');box.append(view);}
     box.classList.add('drawn');draw.facts=facts();
     if(fresh)push(1.5);
     draw();
@@ -152,7 +160,7 @@ function skyHero(){
   const kpi=(k,label,v)=>'<span>'+label+'<b data-roll="'+k+'">'+v+'</b></span>';
   return '<section class="sky" aria-label="Je planeet, level '+g.level+'">'+stars(state.year.completed)+
     '<div class="orbit"><i class="path"></i>'+globeSlot()+btn('planet','','globeTap','Je planeet bekijken')+moons()+'</div>'+
-    btn('page:user','<small>Level</small><b class="lvl" data-roll="lvl">'+g.level+'</b><span class="rankLine">'+esc(g.rank)+(g.title?'<i>'+esc(g.title)+'</i>':'')+'</span><span class="streakLine">'+icon('bolt')+'<b data-roll="streak">'+g.streak+'</b> '+(g.streak===1?'dag':'dagen')+' op rij</span>','skyText','Profiel openen, level '+g.level+', '+g.rank)+
+    btn('page:user','<small>Level</small><b class="lvl" data-roll="lvl">'+g.level+'</b><span class="rankLine">'+esc(g.rank)+(g.title?'<i>'+esc(g.title)+'</i>':'')+'</span>'+(state.year.completed?'<span class="streakLine">'+icon('bolt')+'<b data-roll="streak">'+g.streak+'</b> '+(g.streak===1?'dag':'dagen')+' op rij</span>':'<span class="firstStep">Je eerste challenge geeft je planeet kleur.</span>'),'skyText','Profiel openen, level '+g.level+', '+g.rank)+
     '<div class="skyXp"><div class="mono"><span><b data-roll="xp">'+num(g.into)+'</b> / '+num(g.need)+' XP</span><span>nog '+num(g.need-g.into)+' tot level '+(g.level+1)+'</span></div>'+meter(g.into,g.need,'XP naar level '+(g.level+1))+'</div>'+
     '<div class="kpis">'+kpi('today','Vandaag',d.current.filter(x=>x.action==='done').length)+kpi('week','Weekdoelen',count+'/'+target)+kpi('won','Achievements',g.won+'/'+g.total)+'</div></section>';
 }

@@ -40,7 +40,9 @@ private struct AtlasWeb: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> WKWebView {
-        let view = WKWebView()
+        let setup = WKWebViewConfiguration()
+        setup.userContentController.add(context.coordinator, name: "haptic")
+        let view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         view.isOpaque = false
@@ -66,7 +68,7 @@ private struct AtlasWeb: UIViewRepresentable {
         return parts?.url ?? address
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         var parent: AtlasWeb
         private var theme: NSKeyValueObservation?
 
@@ -78,6 +80,13 @@ private struct AtlasWeb: UIViewRepresentable {
                 guard let color = view.themeColor, color.getWhite(&white, alpha: nil) else { return }
                 DispatchQueue.main.async { self?.parent.dark = white < 0.5 }
             }
+        }
+
+        /// Een voelbare tik bij een vinkje en een stevigere bij een nieuw level.
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame, let kind = message.body as? String else { return }
+            if kind == "level" { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            else if kind == "tick" { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
         }
 
         /// Andere sites openen in Safari. Binnen de app blijft alleen je eigen Atlas.

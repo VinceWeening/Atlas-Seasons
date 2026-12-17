@@ -215,7 +215,7 @@ async function action(a){
     case 'health-detail':return healthDetail(arg);
     case 'week-shift':chosen=dayadd(d.day,Number(arg));await load();return;
     case 'close':modal.close();return;
-    case 'page':inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);$('main')?.classList.add('arrive');if(arg==='home'&&!demo)await load();return;
+    case 'page':await travel(()=>{inventoryData=null;page=arg;modal.close();render();window.scrollTo(0,0);$('main')?.classList.add('arrive');},arg);if(arg==='home'&&!demo)await load();return;
     case 'tailscale':if(await tailscale())await load();else toast('Dit Tailscale-account heeft geen toegang.');return;
     case 'logout':await api('/ui/logout',{});sessionStorage.removeItem('atlas');page='home';chosen='';login();return;
     case 'date':show('Kies een dag','<form id="date"><label>Datum<input type="date" name="date" required min="2000-01-03" max="2099-12-27" value="'+d.day+'"></label><div class="actions"><button class="primary">Bekijken</button>'+btn('pick:'+state.now,'Vandaag','soft')+'</div></form>');return;
