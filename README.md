@@ -1,4 +1,4 @@
-# Atlas Seasons · 0.16.0
+# Atlas Seasons · 0.16.1
 
 Je leven als game, voor één speler: challenges, XP, levels, skills, achievements en jaardoelen, gevoed door je eigen agenda en koppelingen. Node 24, ingebouwde SQLite en een responsive frontend zonder externe scripts of npm-installatie.
 
@@ -123,6 +123,7 @@ Houd de SSH-sessie open en open op je laptop http://127.0.0.1:8791. Controleer i
 - **Season** bevat je jaardoelen, bingokaart, records, tijdcapsule en eerdere seizoenen. Season 0 loopt in december 2026, Season 2027 begint op 1 januari. Vanaf november kun je het volgende seizoen al klaarzetten. De tekst in je tijdcapsule blijft tot 31 december dicht, ook voor de API.
 - **Wrapped** kijkt terug op een week, maand of seizoen: XP, level, beste dag, skills, sport, gezondheid en achievements. De deelbare versie laat je gezondheid weg. Atlas verstuurt niets; delen doe je zelf met een schermafbeelding.
 - **Statistieken** toont je jaar per dag, XP per skill en per week je XP, stappen, slaap, Body Battery en agenda. Gemiddelden slaan ontbrekende waarden over.
+- **Zijbalk**: op tablet en pc schuif je hem weg met de knop naast de naam of met Ctrl+\, zodat bijvoorbeeld de agenda de volle breedte krijgt. Bladeren door de agenda gaat meteen, omdat Atlas de week ervoor en erna al op de achtergrond ophaalt.
 - **Instellingen** werken meteen, zonder opslaan, en gelden per apparaat. Kies thema, accentkleur, tekstgrootte, dichtheid en sterrenhemel. Voor snelheid kies je een compacte kop op Vandaag, een zuinigere planeet, beloningen als korte melding, het scherm waarop Atlas opent en of Atlas ververst als je terugkomt. Trillen en geluid zet je daar ook aan of uit.
 - **Sneller afvinken**: veeg een challenge naar rechts om hem af te vinken of naar links om hem te verschuiven, met Ongedaan maken. Houd een maan op de planeet ingedrukt voor een snelmenu. Na 20.00 sluit je je dag af met een kort overzicht.
 - **Elke week** heeft een eindbaas: de zwaarste challenge levert 100 XP extra op. Je reeks overleeft één rustdag per week, en Vandaag toont welke achievements bijna binnen zijn.
