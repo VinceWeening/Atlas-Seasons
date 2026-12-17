@@ -168,6 +168,16 @@ node --test
 node server.js
 ```
 
+`node --test` controleert ook de schermbestanden: ze delen één globale naamruimte, dus een naam die in twee bestanden voorkomt laat de test falen voordat de app breekt.
+
+De browsertests in ui.test.js lopen elke pagina na op telefoon en pc, in donker en licht, en testen afvinken, de zijbalk, jaarideeën, offline gebruik en WebKit. Ze draaien alleen als Playwright te vinden is; anders slaat `node --test` ze over. Atlas zelf blijft zonder afhankelijkheden:
+
+```sh
+PLAYWRIGHT=/pad/naar/map/met/playwright npm run test:ui
+```
+
+Voor WebKit kun je met `ATLAS_WEBKIT` een eigen browser aanwijzen.
+
 Een nieuwe versie uitbrengen: `node release.js 0.7.0 "Wat er nieuw is"`. Dat werkt versie en controlegetallen bij, draait alle tests en maakt twee commits. Pushen doe je zelf.
 
 Voer in een tweede terminal `node client.js day` uit. Open de repository in VS Code en pas routines.json aan. Controleer met `node client.js week`.

@@ -2,7 +2,16 @@
 // Toont meldingen van Atlas en bewaart de app zelf, zodat hij ook zonder verbinding opent.
 // Gegevens (/ui/ en /v1/) gaan nooit via deze opslag. De pagina komt vers van de server zolang die antwoordt.
 const shell='atlas-shell';
-self.addEventListener('install',()=>self.skipWaiting());
+// Bij installatie gaan de pagina en haar bestanden meteen in de opslag. Zo werkt offline al na het eerste bezoek.
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(warm().catch(()=>{}));});
+async function warm(){
+  const box=await caches.open(shell),res=await fetch('/',{cache:'no-cache'});
+  if(!res.ok)return;
+  const html=await res.clone().text();await box.put('/',res);
+  const wanted=[...html.matchAll(/(?:src|href)="(\/[^"]+\?v=\w+)"/g)].map(m=>m[1]);
+  await Promise.all(wanted.map(async u=>{if(!await box.match(u)){const r=await fetch(u);if(r.ok)await box.put(u,r);}}));
+  await prune(box,html);
+}
 self.addEventListener('fetch',e=>{
   const r=e.request,u=new URL(r.url);
   if(r.method!=='GET'||u.origin!==self.location.origin)return;
