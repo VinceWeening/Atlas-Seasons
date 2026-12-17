@@ -36,7 +36,7 @@ function seasonPage(){
     '</div>'+(later||!data.completed?'':btn('recap:season|'+year,icon('play')+'Wrapped bekijken','soft heroPlay'))+'<div class="trackEnds"><span>'+shortDate(s.start)+'</span><span>'+(later?'':'Dag '+s.day+' van '+s.days)+'</span><span>'+shortDate(s.end)+'</span></div><div class="track">'+meter(s.day,s.days,'Seizoen')+s.chapters.slice(1).map(c=>'<u style="left:'+100*(Date.parse(c.start)-Date.parse(s.start))/(86400000*s.days)+'%"></u>').join('')+'</div></section>';
   const chapters=s.chapters.length<2?'':'<div class="chapters">'+s.chapters.map((c,i)=>'<section class="panel c'+(i+1)+(c.current?' current':'')+'"><small><i class="dot"></i> '+c.number+' · '+date(c.start,{month:'long'})+' – '+date(c.end,{month:'long'})+'</small><b>'+esc(c.name)+'</b>'+
     (c.current?meter(c.day,c.days,c.name)+'<sub>Dag '+c.day+' van '+c.days+'</sub>':'<sub>'+(c.day>=c.days?'Afgerond':'Begint '+shortDate(c.start))+'</sub>')+'</section>').join('')+'</div>';
-  const goals='<section class="panel"><h3>Jaardoelen'+(over?'':btn('goal-edit:new',icon('plus')+'Doel','ghost'))+'</h3>'+(data.goals.map(goalRow).join('')||'<p>Nog geen doelen. Kies iets dat je dit seizoen echt wilt halen. Atlas telt mee met je challenges en koppelingen.</p>')+
+  const goals='<section class="panel"><h3>Jaardoelen'+(over?'':'<span class="actions">'+btn('season-ideas',icon('spark')+'Ideeën','ghost')+btn('goal-edit:new',icon('plus')+'Doel','ghost')+'</span>')+'</h3>'+(data.goals.map(goalRow).join('')||'<p>Nog geen doelen. Kies iets dat je dit seizoen echt wilt halen, of pin een van de ideeën vast. Atlas telt mee met je challenges en koppelingen.</p>'+(over?'':btn('season-ideas',icon('spark')+'Ideeën bekijken','soft')))+
     (data.goals.length?'<sub class="gap">Een gehaald doel levert +'+data.rewards.goal+' XP op.</sub>':'')+'</section>';
   const card=data.bingo;
   const bingo='<section class="panel"><h3>Bingo<small>'+(card?card.done+' van '+card.total+' vakjes':'')+'</small></h3>'+(card?'<div class="bingo">'+card.squares.map(q=>btn('bingo:'+q.pos,esc(soft(q.label))+(q.day&&!q.free?icon('check'):''),q.free?'free':q.day?'hit':'','',q.day?'title="Gehaald op '+shortDate(q.day)+'"':'')).join('')+'</div><sub class="gap">Een vakje geeft +'+data.rewards.bingo+' XP, een volle rij +'+data.rewards.bingoLine+' XP.'+(card.lines.length?' Je hebt '+card.lines.length+(card.lines.length===1?' rij':' rijen')+' vol.':'')+'</sub>':
@@ -115,3 +115,89 @@ Object.assign(submits,{
   bingo:(b,f)=>seasonSave('bingo',{year:seasonYear(),pos:Number(f.dataset.pos),label:b.label},'Vakje aangepast'),
   capsule:b=>seasonSave('capsule',{year:seasonYear(),kind:b.kind,text:b.text},'Zit in de capsule tot 31 december')
 });
+
+// Jaarideeën: kant-en-klare seizoensdoelen die je met één tik vastpint. Atlas telt mee waar dat kan.
+// [naam, skill, bijhouden, meting of null, doel, eenheid]
+const seasonIdeas=[
+  ['Sport',[
+    ['100 krachttrainingen','Strength','metric','strength',100],
+    ['Twee keer per week sporten','Endurance','metric','sport',100],
+    ['1.000 km lopen en fietsen','Endurance','metric','distance',1000],
+    ['Een halve marathon lopen','Endurance','manual',null,1,'race'],
+    ['Een marathon uitlopen','Endurance','manual',null,1,'race'],
+    ['5 km onder de 25 minuten','Endurance','manual',null,1,'keer'],
+    ['Tien nieuwe sporten proberen','Exploration','manual',null,10,'sporten'],
+  ]],
+  ['Gezondheid',[
+    ['3 miljoen stappen','Endurance','metric','steps',3000000],
+    ['Elke dag 10.000 stappen, gemiddeld','Endurance','metric','steps',3650000],
+    ['Een maand zonder alcohol','Discipline','manual',null,1,'maand'],
+    ['52 weken op tijd naar bed','Discipline','manual',null,52,'weken'],
+    ['100 keer zelf gezond koken','Lifestyle','manual',null,100,'maaltijden'],
+  ]],
+  ['Werk en studie',[
+    ['100 diensten draaien','Finance','manual',null,100,'diensten'],
+    ['Stage afronden met een goed cijfer','Knowledge','manual',null,1,'keer'],
+    ['Een certificaat halen','Knowledge','manual',null,1,'certificaat'],
+    ['200 uur studeren','Knowledge','metric','study',12000],
+    ['1.000 kennisvragen beantwoorden','Knowledge','metric','questions',1000],
+    ['Op 150 dagen code pushen','Engineering','metric','code',150],
+    ['Een eigen project live zetten','Engineering','manual',null,1,'project'],
+  ]],
+  ['Festivals en muziek',[
+    ['10 festivals','Exploration','manual',null,10,'festivals'],
+    ['5 festivals waar je nog nooit was','Exploration','manual',null,5,'festivals'],
+    ['Een meerdaags festival met kamperen','Exploration','manual',null,1,'festival'],
+    ['Een festival in het buitenland','Exploration','manual',null,1,'festival'],
+    ['20 concerten of clubavonden','Social','manual',null,20,'avonden'],
+  ]],
+  ['Avontuur',[
+    ['3 nieuwe landen','Exploration','manual',null,3,'landen'],
+    ['12 nieuwe steden','Exploration','manual',null,12,'steden'],
+    ['Elke maand iets voor het eerst','Exploration','manual',null,12,'keer'],
+    ['Een roadtrip maken','Exploration','manual',null,1,'roadtrip'],
+    ['Een nacht onder de sterren','Exploration','manual',null,1,'nacht'],
+  ]],
+  ['Geld',[
+    ['Een noodbuffer opbouwen','Finance','manual',null,1,'buffer'],
+    ['Elke maand sparen','Finance','manual',null,12,'maanden'],
+    ['Een jaar je budget bijhouden','Finance','manual',null,12,'maanden'],
+    ['€ 1.000 extra verdienen','Finance','manual',null,1000,'euro'],
+  ]],
+  ['Vrienden en familie',[
+    ['52 keer afspreken met vrienden','Social','manual',null,52,'keer'],
+    ['Elke maand familie bezoeken','Social','manual',null,12,'bezoeken'],
+    ['Een vriendenweekend organiseren','Social','manual',null,1,'weekend'],
+    ['10 keer vrijwilligerswerk','Social','manual',null,10,'keer'],
+  ]],
+  ['Maken en leren',[
+    ['24 boeken lezen','Knowledge','manual',null,24,'boeken'],
+    ['Een nieuwe taal tot A2','Knowledge','manual',null,1,'taal'],
+    ['Elke week een foto voor je jaarserie','Creativity','manual',null,52,'foto’s'],
+    ['12 dingen zelf maken','Creativity','manual',null,12,'dingen'],
+    ['6 upgrades aan je homelab','Engineering','manual',null,6,'upgrades'],
+  ]],
+  ['Het seizoen zelf',[
+    ['Level 30 in dit seizoen','Discipline','level',null,30],
+    ['Level 50 in dit seizoen','Discipline','level',null,50],
+  ]],
+];
+async function seasonIdeasSheet(){
+  pageData.season??=await api('/ui/season?year='+seasonYear());
+  const data=pageData.season,have=new Set(data.goals.map(g=>g.label)),full=data.goals.length>=12;
+  const unitOf=([, ,kind,ref,target,unit])=>kind==='metric'?data.metrics[ref]:kind==='level'?'level':unit;
+  show('Ideeën voor '+esc(data.season?.name??'dit seizoen'),
+    '<p class="ideasNote">'+data.goals.length+' van 12 doelen vastgepind. Tik op een idee om het als jaardoel vast te pinnen. Daarna pas je het aan zoals je wilt.</p>'+
+    seasonIdeas.map(([group,list],g)=>'<h4 class="ideasHead">'+esc(group)+'</h4><div class="ideas">'+list.map((idea,i)=>{
+      const pinned=have.has(idea[0]);
+      return '<div class="idea"><span><b>'+esc(idea[0])+'</b><sub><i class="dot '+skillClass(idea[1])+'"></i>'+esc(idea[1])+' · '+(idea[2]==='level'?'level '+idea[4]:num(idea[4])+' '+esc(unitOf(idea)))+(['metric','level'].includes(idea[2])?' · Atlas telt mee':'')+'</sub></span>'+
+        (pinned?'<span class="pinned">'+icon('check')+'Vastgepind</span>':btn('idea-pin:'+g+'.'+i,icon('flag')+'Vastpinnen','soft'+(full?' off':''),'',full?'disabled title="Je hebt al 12 doelen"':''))+'</div>';
+    }).join('')+'</div>').join(''));
+}
+handlers['season-ideas']=seasonIdeasSheet;
+handlers['idea-pin']=async at=>{
+  const [g,i]=at.split('.').map(Number),[label,skill,kind,ref,target,unit]=seasonIdeas[g][1][i];
+  await api('/ui/goal',{year:seasonYear(),label,skill,kind,ref:ref??undefined,target,unit:kind==='manual'?unit:undefined});
+  pageData.season=await api('/ui/season?year='+seasonYear());
+  buzz('tick');toast('Vastgepind: '+label);await seasonIdeasSheet();render(false);
+};
