@@ -59,6 +59,7 @@ function offline(){
 }
 async function api(path,body,retry=true){
   let res,data;
+  if(body)ahead.clear();
   try{
     res=await fetch(path,{headers:{authorization:'Bearer '+(demo?'demo':sessionStorage.atlas||''),'content-type':'application/json'},
       method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'error'});
@@ -81,10 +82,35 @@ function login(){
   root.innerHTML='<main class="login">'+stars(120)+'<div class="loginGlobe">'+globeSlot('big')+'</div><div class="signin"><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas</button>'+(tail?btn('tailscale','Open met Tailscale','soft'):'')+'<p class="warning" role="alert"></p><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details></form>'+switcher()+'</div></main>';
   globe.mount(true);
 }
+// De vorige en volgende week staan al klaar zodra je pagina er is. Bladeren toont ze meteen en ververst daarna stil.
+const ahead=new Map();
+const overviewPath=date=>'/ui/overview'+(date?'?date='+date:'');
+function fetchAhead(){
+  if(!state||document.hidden||navigator.connection?.saveData)return;
+  const d=state.daily.day;
+  for(const date of [dayadd(d,-7),dayadd(d,7)]){
+    const hit=ahead.get(date);if(hit&&Date.now()-hit.at<90000)continue;
+    const entry={at:Date.now(),result:api(overviewPath(date),undefined,false)};
+    entry.result.catch(()=>{if(ahead.get(date)===entry)ahead.delete(date);});
+    ahead.set(date,entry);
+  }
+  const monday=state.daily.week.week;
+  for(const w of [dayadd(monday,-7),dayadd(monday,7)])getSchedule(w).catch(()=>{});
+}
+const whenIdle=f=>(window.requestIdleCallback??(g=>setTimeout(g,250)))(f,{timeout:1500});
 async function load(){
-  const req=++serial;
-  const data=await api('/ui/overview'+(chosen?'?date='+chosen:''));
+  const req=++serial,hit=chosen&&ahead.get(chosen),ready=hit&&Date.now()-hit.at<90000;
+  if(hit)ahead.delete(chosen);
+  let data;
+  try{data=await (ready?hit.result:api(overviewPath(chosen)));}
+  catch(e){if(!ready)throw e;data=await api(overviewPath(chosen));}
   if(req!==serial)return;
+  const seen=ready&&JSON.stringify(data);
+  if(ready)setTimeout(async()=>{
+    const fresh=await api(overviewPath(chosen)).catch(()=>null);
+    if(!fresh||req!==serial||JSON.stringify(fresh)===seen)return;
+    state=fresh;state.loaded=Date.now();render(false);
+  },0);
   if(booted){const wait=600-(Date.now()-booted);booted=0;if(wait>0)await new Promise(r=>setTimeout(r,wait));}
   state=data;state.loaded=Date.now();render();
   if(data.added?.length)toast('Geverifieerd: '+data.added.map(x=>x.label).join(', '));
@@ -111,7 +137,7 @@ function sidebar(){
     return btn('page:'+k,(k==='season'?orb:'')+icon(stroke,'stroke')+(fill?icon(fill,'fill'):'')+'<span>'+title+'</span>'+(k==='link'&&errors?'<i class="count bad">'+errors+'</i>':k==='quest'&&todo?'<i class="count">'+todo+'</i>':''),
       'nav '+(spot?'':'desk ')+(k==='user'?'mob ':'')+(page===k?'selected ':'')+(parents[page]===k?'parent':''),title,'style="--spot:'+spot+'"'+(page===k?' aria-current="page"':''));
   };
-  return '<aside><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span></div>'+
+  return '<aside><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span>'+btn('side-toggle',icon('sidebar'),'small sideToggle','Zijbalk verbergen','title="Zijbalk verbergen (Ctrl+\\)" aria-expanded="true"')+'</div>'+
     btn('page:season','<div>'+esc(s.name)+'<small>dag '+s.day+'/'+s.days+'</small></div><sub>'+(chapter?'Chapter '+chapter.number+' · '+esc(chapter.name):'Begint op '+shortDate(s.start))+'</sub>'+meter(s.day,s.days,'Seizoen'),'seasonCard')+
     '<nav aria-label="Hoofdmenu">'+['home','planner','week','quest','skills','medals','chart'].map(nav).join('')+'<div class="group">Seizoen</div>'+['season','recap','link','gear','user'].map(nav).join('')+'</nav>'+switcher()+
     '<div class="asideend">'+btn('page:user',ring(g.into/g.need,initials())+'<div>'+esc(display())+'<sub>Level '+g.level+' · '+esc(g.rank)+'</sub></div>','account')+(demo?'':small('logout','logout','Afmelden'))+'</div></aside>';
@@ -140,9 +166,10 @@ function render(fetchPage=true){
   if(page!=='planner')placeStop();
   const focus=document.activeElement?.dataset?.act,was=snapshot();
   const note=demo?'Demo met fictieve gegevens. Wijzigingen verdwijnen als je de demo opnieuw start.':localMode?'Lokaal · gegevens op deze pc · Atlas '+esc(state.daily.version):'';
-  root.innerHTML=sidebar()+'<main>'+(note?'<div class="notice">'+note+'</div>':'')+heading()+
+  root.innerHTML=sidebar()+'<main>'+btn('side-toggle',icon('sidebar'),'small sideOpen','Zijbalk tonen','title="Zijbalk tonen (Ctrl+\\)" aria-expanded="false"')+(note?'<div class="notice">'+note+'</div>':'')+heading()+
     ({home:homePage,chart:statsPage,quest:questPage,user:profilePage,gear:prefsPage,link:connections,house:housePage,agendas:agendaPage,planner:plannerPage,season:seasonPage,week:weekPage,recap:recapPage,skills:skillsPage,medals:medalsPage}[page])()+'</main>';
-  if(focus)[...root.querySelectorAll('[data-act]')].find(el=>el.dataset.act===focus)?.focus({preventScroll:true});
+  // Twee knoppen met dezelfde actie (zoals de zijbalk): de focus gaat naar de zichtbare.
+  if(focus)[...root.querySelectorAll('[data-act]')].find(el=>el.dataset.act===focus&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')?.focus({preventScroll:true});
   settle(was);
   if(page==='house')inventoryLoad();
   if(page==='agendas')agendaLoad();

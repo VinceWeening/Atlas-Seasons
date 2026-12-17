@@ -71,3 +71,14 @@ Object.assign(handlers,{
   },
   'set-reload'(){location.reload();},
 });
+
+// Zijbalk in- en uitschuiven, voor de volle breedte. Alleen op tablet en pc; de telefoon houdt zijn tabbalk.
+function sideToggle(){
+  const closed=document.documentElement.dataset.side!=='closed';
+  set('side',closed?'closed':'open');applyLook();
+  requestAnimationFrame(()=>(closed?$('.sideOpen'):$('.sideToggle'))?.focus({preventScroll:true}));
+  // Grafieken en de planeet meten hun breedte opnieuw.
+  setTimeout(()=>dispatchEvent(new Event('resize')),lively()?300:0);
+}
+handlers['side-toggle']=sideToggle;
+document.addEventListener('keydown',e=>{if(e.key==='\\'&&(e.ctrlKey||e.metaKey)&&!e.altKey){e.preventDefault();sideToggle();}});

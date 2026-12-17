@@ -756,3 +756,15 @@ main [data-globe]{view-transition-name:planet}html:has(dialog[open]) main [data-
 @media(max-width:1100px){.setNav{margin:0 -20px;padding:8px 20px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}}
 .sky.flat .skyText{grid-template-columns:auto auto;grid-template-rows:auto auto auto;justify-content:start}.sky.flat .skyText .lvl{grid-row:2/4}.sky.flat .rankLine{grid-column:2;grid-row:2;align-self:end}.sky.flat .streakLine{grid-column:2;grid-row:3;margin:0}
 @media(max-width:1100px){.setNav{margin:0;padding:8px 0;max-width:100%}.setNav button{min-height:44px}}
+
+/* Zijbalk in- en uitschuiven op tablet en pc. */
+.sideToggle,.sideOpen{display:none}
+@media(min-width:900px) and (min-height:501px),(min-width:1001px){
+ .brand .sideToggle{display:inline-flex;margin-left:auto;width:36px;height:36px;color:var(--text-3)}.brand .sideToggle:hover{color:var(--text)}
+ aside{transition:transform .28s cubic-bezier(.32,.72,0,1),visibility 0s}aside+main{transition:margin-left .28s cubic-bezier(.32,.72,0,1),padding-left .28s cubic-bezier(.32,.72,0,1)}
+ [data-side=closed] aside{transform:translateX(-100%);visibility:hidden;transition:transform .28s cubic-bezier(.32,.72,0,1),visibility 0s .28s}
+ [data-side=closed] aside+main{margin-left:0;padding-left:76px}
+ [data-side=closed] .sideOpen{display:inline-flex;position:fixed;top:20px;left:16px;z-index:4;width:44px;height:44px;border:1px solid var(--line);background:var(--surface);border-radius:12px;color:var(--text-2)}
+ [data-side=closed] .sideOpen:hover{color:var(--text);background:var(--hover)}
+ .still aside,.still aside+main{transition:none}
+}

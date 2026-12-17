@@ -130,6 +130,7 @@ async function plannerLoad(){
   try{
     const reply=await getSchedule(monday);
     if(target.isConnected&&reply!==known)plannerFill(reply);
+    if(target.isConnected)whenIdle(fetchAhead);
   }catch(e){if(target.isConnected&&!known)target.innerHTML='<p class="gap">'+esc(e.message)+'</p>';else if(target.isConnected)toast(e.message);}
 }
 function plannerFill(reply){
