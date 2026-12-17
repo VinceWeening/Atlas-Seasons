@@ -50,6 +50,7 @@ private struct AtlasWeb: UIViewRepresentable {
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.allowsLinkPreview = false
         context.coordinator.watch(view)
+        context.coordinator.follow(view)
         view.load(URLRequest(url: target(page)))
         return view
     }
@@ -71,6 +72,7 @@ private struct AtlasWeb: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         var parent: AtlasWeb
         private var theme: NSKeyValueObservation?
+        private var size: NSObjectProtocol?
 
         init(_ parent: AtlasWeb) { self.parent = parent }
 
@@ -81,6 +83,22 @@ private struct AtlasWeb: UIViewRepresentable {
                 DispatchQueue.main.async { self?.parent.dark = white < 0.5 }
             }
         }
+
+        /// Grotere tekst in Instellingen maakt ook Atlas groter, net als in een gewone app.
+        func follow(_ view: WKWebView) {
+            let apply = { [weak view] in
+                let steps: [UIContentSizeCategory: CGFloat] = [
+                    .extraSmall: 0.88, .small: 0.92, .medium: 0.96, .large: 1, .extraLarge: 1.08, .extraExtraLarge: 1.16, .extraExtraExtraLarge: 1.24,
+                    .accessibilityMedium: 1.36, .accessibilityLarge: 1.5, .accessibilityExtraLarge: 1.64,
+                    .accessibilityExtraExtraLarge: 1.8, .accessibilityExtraExtraExtraLarge: 2,
+                ]
+                view?.pageZoom = steps[UIApplication.shared.preferredContentSizeCategory] ?? 1
+            }
+            apply()
+            size = NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main) { _ in apply() }
+        }
+
+        deinit { if let size { NotificationCenter.default.removeObserver(size) } }
 
         /// Een voelbare tik bij een vinkje en een stevigere bij een nieuw level.
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

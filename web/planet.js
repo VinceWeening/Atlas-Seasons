@@ -6,7 +6,7 @@ const skillTone={Strength:'#FF7A7A',Endurance:'#FF9F6B',Engineering:'#6FA8FF',Kn
 const globe=(()=>{
   const vert='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   const frag=`precision highp float;
-uniform vec2 res;uniform float dusk,spin,seed,sea,lights,ring;uniform vec3 sun,ringTone;uniform vec3 tone[10];uniform float upto[10];
+uniform vec2 res;uniform float dusk,spin,seed,sea,lights,ring,frost,bloom;uniform vec3 sun,ringTone;uniform vec3 tone[10];uniform float upto[10];
 float hash(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);
  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
@@ -24,9 +24,9 @@ void main(){
   float h=fbm(s+w*1.1),land=smoothstep(sea,sea+.018,h),rise=clamp((h-sea)/.24,0.,1.);
   float b=region(q*1.5+w*1.5+vec3(seed*3.1));vec3 ground=tone[0];
   for(int i=0;i<10;i++){if(b<=upto[i]){ground=tone[i];break;}}
-  ground=mix(ground*vec3(.50,.52,.58),ground*.92,smoothstep(0.,.55,rise));ground*=.78+.44*fbm(s*6.);ground=mix(ground,vec3(.93,.96,1.),smoothstep(.62,.95,rise));
+  ground=mix(ground*vec3(.50,.52,.58),ground*.92,smoothstep(0.,.55,rise));ground=mix(ground,ground*vec3(.86,1.08,.86),bloom*.35);ground*=.78+.44*fbm(s*6.);ground=mix(ground,vec3(.93,.96,1.),smoothstep(.62,.95,rise));
   float coast=smoothstep(sea-.10,sea,h);vec3 water=mix(vec3(.035,.095,.20),vec3(.10,.36,.56),coast*coast);
-  float ice=smoothstep(.86,.93,abs(q.y)+.07*(fbm(s*3.)-.5));vec3 c=mix(mix(water,ground,land),vec3(.90,.95,1.),ice);
+  float ice=smoothstep(.86-.12*frost,.93-.12*frost,abs(q.y)+.07*(fbm(s*3.)-.5)+.1*frost*land*rise);vec3 c=mix(mix(water,ground,land),vec3(.90,.95,1.),ice);
   float cl=smoothstep(.53,.74,fbm(turn(q,-spin*.18)*2.3+w*1.6+vec3(seed*1.7)));
   c=mix(c,vec3(.96,.98,1.),cl*.72);
   float d=dot(n,sun),day=smoothstep(-.16,.62,d);
@@ -59,7 +59,7 @@ void main(){
       if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){broken=true;return;}
       gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);gl.bindAttribLocation(prog,0,'p');const p=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
-      at=Object.fromEntries(['res','dusk','spin','seed','sea','lights','ring','sun','ringTone','tone','upto'].map(k=>[k,gl.getUniformLocation(prog,k)]));
+      at=Object.fromEntries(['res','dusk','spin','seed','sea','lights','ring','frost','bloom','sun','ringTone','tone','upto'].map(k=>[k,gl.getUniformLocation(prog,k)]));
     };
     // Een telefoon kan het tekenvlak opruimen als de app lang op de achtergrond staat.
     cv.addEventListener('webglcontextlost',e=>{e.preventDefault();broken=true;box?.classList.remove('drawn');});
@@ -74,25 +74,38 @@ void main(){
     const shares=rows.map(([k,x])=>[k,x.xp/sum]);
     const tone=[],upto=[];
     for(let i=0;i<10;i++){const s=shares[i]??['Lifestyle',0];n+=s[1];tone.push(...rgbOf(skillTone[s[0]]));upto.push(i>=shares.length-1?2:n);}
-    // Zonder XP is de planeet nog kaal gesteente. De eerste challenge geeft kleur.
-    if(!shares.length)for(let i=0;i<30;i++)tone[i]=[.46,.50,.56][i%3];
+    // Zonder XP is de planeet nog kaal gesteente. De skills die je bij de start koos, kleuren het land alvast zacht.
+    const focus=shares.length?[]:focusSkills().filter(k=>skillTone[k]);
+    if(focus.length)for(let i=0;i<10;i++){const k=focus[i%focus.length];tone.splice(i*3,3,...rgbOf(skillTone[k]).map(v=>.42+.5*(v-.42)));upto[i]=i>=focus.length-1?2:(i+1)/focus.length;}
+    else if(!shares.length)for(let i=0;i<30;i++)tone[i]=[.46,.50,.56][i%3];
     let seed=7;for(const c of display())seed=(seed*31+c.charCodeAt(0))%997;
     return {tone,upto,shares,seed:seed/61,level:g.level,rank:g.rank,streak:g.streak};
   }
-  // De zon staat waar hij op dit uur staat. 's Nachts zie je de lichtjes van je reeks.
+  // De zon volgt jouw dag: hij komt op bij je eerste afspraak of om acht uur en gaat onder om half elf. 's Nachts zie je de lichtjes van je reeks.
   function sunAt(){
-    const now=new Date(),h=now.getHours()+now.getMinutes()/60,day=h>=7&&h<19,x=day?-.72+1.1*(h-7)/12:-.80,y=.46,z=day?.62:.30,l=Math.hypot(x,y,z);
+    const now=new Date(),m=now.getHours()*60+now.getMinutes();
+    let from=420,to=1140;
+    if(state){const first=(dayEvents(state.now)??[]).find(e=>!e.allDay&&e.from>0);from=Math.max(360,Math.min(480,first?first.from-30:480));to=1350;}
+    const day=m>=from&&m<to,x=day?-.72+1.1*(m-from)/(to-from):-.80,y=.46,z=day?.62:.30,l=Math.hypot(x,y,z);
     return [x/l,y/l,z/l];
+  }
+  // Het seizoen kleurt mee: in de winter ijs op de polen en sneeuw op de bergen, in de zomer groener land.
+  function season(){
+    const m=new Date().getMonth();
+    return [[1,1,.6,.2,0,0,0,0,0,.2,.6,1][m],[0,0,.3,.7,1,1,1,.8,.4,0,0,0][m]];
+  }
+  function paint(side,f){
+    if(cv.width!==side||cv.height!==side){cv.width=cv.height=side;gl.viewport(0,0,side,side);}
+    gl.uniform2f(at.res,side,side);gl.uniform1f(at.dusk,document.documentElement.dataset.theme==='light'?.5:.035);gl.uniform1f(at.spin,spin);gl.uniform1f(at.seed,f.seed);gl.uniform1f(at.sea,.535-.075*Math.min(1,f.level/40));
+    gl.uniform1f(at.lights,Math.min(1,f.streak/30));gl.uniform1f(at.ring,f.level>=10?1:0);gl.uniform3fv(at.sun,sunAt());const [fr,bl]=season();gl.uniform1f(at.frost,fr);gl.uniform1f(at.bloom,bl);
+    gl.uniform3fv(at.ringTone,rgbOf(rankTone[f.rank]??'#C9D0DA'));gl.uniform3fv(at.tone,f.tone);gl.uniform1fv(at.upto,f.upto);
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
   }
   function draw(full=true){
     if(!box?.isConnected||broken)return;
     const f=draw.facts,side=Math.round(box.clientWidth*1.9*Math.min(devicePixelRatio||1,2)*(full?1:sharp));
     if(!side)return;
-    if(cv.width!==side||cv.height!==side){cv.width=cv.height=side;gl.viewport(0,0,side,side);}
-    gl.uniform2f(at.res,side,side);gl.uniform1f(at.dusk,document.documentElement.dataset.theme==='light'?.5:.035);gl.uniform1f(at.spin,spin);gl.uniform1f(at.seed,f.seed);gl.uniform1f(at.sea,.535-.075*Math.min(1,f.level/40));
-    gl.uniform1f(at.lights,Math.min(1,f.streak/30));gl.uniform1f(at.ring,f.level>=10?1:0);gl.uniform3fv(at.sun,sunAt());
-    gl.uniform3fv(at.ringTone,rgbOf(rankTone[f.rank]??'#C9D0DA'));gl.uniform3fv(at.tone,f.tone);gl.uniform1fv(at.upto,f.upto);
-    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
+    paint(side,f);
     const view=box.querySelector('canvas');if(!view)return;
     if(view.width!==side||view.height!==side)view.width=view.height=side;
     const pen=view.getContext('2d');pen.globalCompositeOperation='copy';pen.drawImage(cv,0,0);
@@ -133,7 +146,14 @@ void main(){
   document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop);
   addEventListener('resize',()=>draw.facts&&draw());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&draw.facts)draw();});
-  return {mount,push,facts,get ready(){return !broken;}};
+  // Een scherpe kopie voor een plaatje om te delen.
+  function snap(side){
+    if(!cv)start();if(broken)return null;
+    paint(side,draw.facts??facts());
+    const out=document.createElement('canvas');out.width=out.height=side;out.getContext('2d').drawImage(cv,0,0);
+    draw();return out;
+  }
+  return {mount,push,facts,snap,get ready(){return !broken;}};
 })();
 let globeMoved=false;
 
@@ -155,12 +175,32 @@ function moons(){
     return btn('task:'+r.id,icon(done?'check':skillIcons[r.skill]||'spark'),'moon '+skillClass(r.skill)+(done?' done':a==='accept'?' booked':'')+(i>4?' far':''),r.label+(done?', voltooid':a==='accept'?', gepland':', open'),'data-flip="moon-'+esc(r.id)+'" style="--near:'+near.toFixed(1)+'deg;--wide:'+wide.toFixed(1)+'deg"');
   }).join('');
 }
+// Je jaardoelen zijn grotere manen met een ring die vol loopt.
+function goalMoons(){
+  return state.goals.filter(g=>g.status!=='later'&&g.status!=='done').slice(0,2).map((g,i)=>
+    btn('goal:'+g.id,'<i class="arc" style="--p:'+Math.round(100*Math.min(1,g.share))+'%"></i>'+icon('flag'),'moon goalMoon '+skillClass(g.skill),g.label+', '+Math.round(100*Math.min(1,g.share))+' procent',
+      'data-flip="goal-'+esc(g.id)+'" style="--near:'+(i?0:180)+'deg;--wide:'+(i?0:180)+'deg"')).join('');
+}
+// Een perfecte dag: alle challenges van vandaag af, of al je weekdoelen rond. Dan vliegt er één keer per dag een komeet langs.
+function perfect(){
+  const d=state.daily;if(!isToday())return '';
+  const rows=taskRows(),w=d.week.routines;
+  if(rows.length>1&&rows.every(r=>taskAction(r.id)==='done'))return 'Perfecte dag';
+  if(w.length&&w.every(r=>r.count>=r.target))return 'Weekdoelen rond';
+  return '';
+}
+function comet(why){
+  if(!why)return '';
+  const first=pref('comet')!==state.now;if(first)set('comet',state.now);
+  return '<i class="comet'+(first&&lively()?' fly':'')+'" aria-hidden="true"></i>';
+}
 function skyHero(){
   const g=state.game,d=state.daily,w=d.week.routines,count=w.reduce((n,r)=>n+Math.min(r.count,r.target),0),target=w.reduce((n,r)=>n+r.target,0);
   const kpi=(k,label,v)=>'<span>'+label+'<b data-roll="'+k+'">'+v+'</b></span>';
-  return '<section class="sky" aria-label="Je planeet, level '+g.level+'">'+stars(state.year.completed)+
-    '<div class="orbit"><i class="path"></i>'+globeSlot()+btn('planet','','globeTap','Je planeet bekijken')+moons()+'</div>'+
-    btn('page:user','<small>Level</small><b class="lvl" data-roll="lvl">'+g.level+'</b><span class="rankLine">'+esc(g.rank)+(g.title?'<i>'+esc(g.title)+'</i>':'')+'</span>'+(state.year.completed?'<span class="streakLine">'+icon('bolt')+'<b data-roll="streak">'+g.streak+'</b> '+(g.streak===1?'dag':'dagen')+' op rij</span>':'<span class="firstStep">Je eerste challenge geeft je planeet kleur.</span>'),'skyText','Profiel openen, level '+g.level+', '+g.rank)+
+  const why=perfect(),rest=g.rest?.length?' · rustdag gebruikt':'';
+  return '<section class="sky" aria-label="Je planeet, level '+g.level+'">'+stars(state.year.completed)+comet(why)+
+    '<div class="orbit"><i class="path"></i>'+globeSlot()+btn('planet','','globeTap','Je planeet bekijken')+moons()+goalMoons()+'</div>'+
+    btn('page:user','<small>Level</small><b class="lvl" data-roll="lvl">'+g.level+'</b><span class="rankLine">'+esc(g.rank)+(g.title?'<i>'+esc(g.title)+'</i>':'')+'</span>'+(state.year.completed?'<span class="streakLine">'+icon('bolt')+'<b data-roll="streak">'+g.streak+'</b> '+(g.streak===1?'dag':'dagen')+' op rij'+rest+'</span>'+(why?'<span class="cometLine">'+icon('spark')+esc(why)+'</span>':''):'<span class="firstStep">Je eerste challenge geeft je planeet kleur.</span>'),'skyText','Profiel openen, level '+g.level+', '+g.rank)+
     '<div class="skyXp"><div class="mono"><span><b data-roll="xp">'+num(g.into)+'</b> / '+num(g.need)+' XP</span><span>nog '+num(g.need-g.into)+' tot level '+(g.level+1)+'</span></div>'+meter(g.into,g.need,'XP naar level '+(g.level+1))+'</div>'+
     '<div class="kpis">'+kpi('today','Vandaag',d.current.filter(x=>x.action==='done').length)+kpi('week','Weekdoelen',count+'/'+target)+kpi('won','Achievements',g.won+'/'+g.total)+'</div></section>';
 }
@@ -170,7 +210,7 @@ Object.assign(handlers,{
     const g=state.game,f=globe.facts(),pct=x=>Math.round(100*x)+'%';
     show('Jouw planeet','<div class="planetShow">'+stars(state.year.completed)+globeSlot('big')+'</div><p>Je planeet groeit mee met wat je doet. Draai hem met je vinger.</p>'+
       (f.shares.length?'<div class="lands">'+f.shares.map(([k,x])=>'<span class="'+skillClass(k)+'" style="flex:'+x+'"></span>').join('')+'</div><div class="legend">'+f.shares.map(([k,x])=>'<span class="'+skillClass(k)+'"><i></i>'+esc(k)+'<b>'+pct(x)+'</b></span>').join('')+'</div>':'<p>Rond je eerste challenge af en er komt kleur op het land.</p>')+
-      '<div class="gap">'+line('Sterren',num(state.year.completed)+' voltooide challenges dit seizoen')+line('Manen','De challenges van '+(isToday()?'vandaag':'deze dag'))+line('Lichtjes in de nacht',g.streak+(g.streak===1?' dag':' dagen')+' op rij')+line('Ring',g.level>=10?'In de kleur van je rang, '+g.rank:'Komt op level 10, met rang Zilver')+'</div>'+btn('page:skills','Skills bekijken','soft'));
+      '<div class="gap">'+line('Sterren',num(state.year.completed)+' voltooide challenges dit seizoen')+line('Manen','De challenges van '+(isToday()?'vandaag':'deze dag'))+line('Lichtjes in de nacht',g.streak+(g.streak===1?' dag':' dagen')+' op rij')+line('Rustdag','Eén gemiste dag per week breekt je reeks niet'+(g.rest?.length?' · deze week gebruikt':''))+line('Seizoen',['Winter: ijs op de polen','Lente: het land wordt groen','Zomer: volop groen','Herfst: de polen worden wit'][Math.floor((new Date().getMonth()+1)%12/3)])+line('Grote manen','Je jaardoelen, met een ring die vol loopt')+line('Ring',g.level>=10?'In de kleur van je rang, '+g.rank:'Komt op level 10, met rang Zilver')+'</div><div class="actions">'+btn('share-planet','Planeet delen','soft')+btn('page:skills','Skills bekijken','soft')+'</div>');
     globe.mount(true);
   }
 });

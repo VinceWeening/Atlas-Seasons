@@ -82,3 +82,55 @@ struct StopChallenge: LiveActivityIntent {
         return .result()
     }
 }
+
+/// Vinkt de challenge af die Atlas nu voorstelt. Werkt vanuit Siri en Opdrachten, zonder de app te openen.
+struct CompleteNextChallenge: AppIntent {
+    static var title: LocalizedStringResource = "Vink volgende challenge af"
+    static var description = IntentDescription("Rond de challenge af die Atlas nu voorstelt.")
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let feed = try await Atlas.feed()
+        guard let id = feed.next, let item = feed.items.first(where: { $0.id == id && $0.isOpen }) else {
+            return .result(dialog: "Er staat nu niets open.")
+        }
+        try await Atlas.complete(id)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result(dialog: "\(item.label) is voltooid. +\(item.xp) XP.")
+    }
+}
+
+/// Je stand in één zin: level, rang en je reeks.
+struct ShowLevel: AppIntent {
+    static var title: LocalizedStringResource = "Mijn level in Atlas"
+    static var description = IntentDescription("Hoor je level, rang en reeks.")
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let feed: Feed
+        if let fresh = try? await Atlas.feed() { feed = fresh } else if let old = Atlas.cached { feed = old } else { throw AtlasError.notRecognised }
+        let rest = feed.need - feed.into
+        return .result(dialog: "Level \(feed.level), \(feed.rank). Nog \(rest) XP tot level \(feed.level + 1). \(feed.streak) dagen op rij.")
+    }
+}
+
+/// De schermen die je vanuit Opdrachten kunt openen. De namen zijn de paginanamen van de web-app.
+enum AtlasPage: String, AppEnum {
+    case home, week, quest, season, chart, user
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Scherm"
+    static var caseDisplayRepresentations: [AtlasPage: DisplayRepresentation] = [
+        .home: "Vandaag", .week: "Week", .quest: "Challenges", .season: "Seizoen", .chart: "Statistieken", .user: "Profiel",
+    ]
+}
+
+/// Opent Atlas op een bepaald scherm. De app leest dit bij het openen, zie AtlasApp.
+struct OpenAtlasPage: AppIntent {
+    static var title: LocalizedStringResource = "Open Atlas op scherm"
+    static var openAppWhenRun: Bool = true
+
+    @Parameter(title: "Scherm", default: .home) var page: AtlasPage
+
+    func perform() async throws -> some IntentResult {
+        Atlas.store.set(page.rawValue, forKey: "open")
+        return .result()
+    }
+}

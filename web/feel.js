@@ -74,6 +74,21 @@ function buzz(kind){
   // In de iPhone-app geeft de schil een tik. Op Android doet de browser dat.
   try{window.webkit?.messageHandlers?.haptic?.postMessage(kind);}catch{}
   if(lively())navigator.vibrate?.(kind==='level'?[18,60,30]:12);
+  sound(kind);
+}
+// Geluid staat standaard uit. Aan in Instellingen: een zacht tikje bij een vinkje en drie tonen bij een nieuw level.
+let ear=null;
+function sound(kind){
+  if(pref('sound')!=='on')return;
+  try{
+    const Sound=window.AudioContext||window.webkitAudioContext;if(!Sound)return;ear??=new Sound();if(ear.state==='suspended')ear.resume();
+    const notes=kind==='level'?[523.25,659.25,783.99]:kind==='undo'?[440]:[880,1318.5],t=ear.currentTime;
+    notes.forEach((f,i)=>{
+      const o=ear.createOscillator(),g=ear.createGain(),at=t+i*(kind==='level'?.11:.05);
+      o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(kind==='level'?.12:.07,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+(kind==='level'?.5:.16));
+      o.connect(g).connect(ear.destination);o.start(at);o.stop(at+.55);
+    });
+  }catch{}
 }
 const toneAt=el=>getComputedStyle(el).getPropertyValue('--tone').trim()||'#83D4FF';
 // Een vinkje reageert meteen. Het antwoord van de server volgt, en bij een fout draait Atlas het terug.

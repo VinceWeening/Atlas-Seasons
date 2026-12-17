@@ -63,11 +63,23 @@ function showNow(){
   box.scrollLeft=week*box.scrollWidth/54-box.clientWidth+60;
 }
 const measures={xp:'XP',steps:'Stappen',sleepMinutes:'Slaap',bodyBattery:'Body Battery',busy:'Agenda'};
+// Deze week tegenover dezelfde dagen van vorige week. XP telt op, de rest is een gemiddelde.
+function weekTrend(){
+  const upto=Math.round((Date.parse(state.now)-Date.parse(state.daily.week.week))/86400000),was=new Map((state.before??[]).map(x=>[dayadd(x.date,7),x]));
+  const now=state.days.filter((x,i)=>i<=upto),then=now.map(x=>was.get(x.date)?.[trend]).filter(Number.isFinite),mine=now.map(x=>x[trend]).filter(Number.isFinite);
+  if(upto<0||!then.length||!mine.length)return {was,line:''};
+  const total=a=>a.reduce((n,v)=>n+v,0),pick=a=>trend==='xp'?total(a):total(a)/a.length,a=pick(mine),b=pick(then);
+  if(!b)return {was,line:''};
+  const pct=Math.round(100*(a-b)/b),up=pct>=0;
+  return {was,line:'<span class="trendLine '+(Math.abs(pct)<5?'':up?'up':'down')+'">'+icon(up?'trend':'down')+(Math.abs(pct)<5?'Gelijk aan':Math.abs(pct)+'% '+(up?'meer dan':'minder dan'))+' vorige week</span>'};
+}
 function weekChart(){
-  const days=state.days,known=days.map(x=>x[trend]).filter(Number.isFinite),ceiling=trend==='bodyBattery'?100:Math.max(1,...known);
+  const days=state.days,known=days.map(x=>x[trend]).filter(Number.isFinite),{was,line:compare}=weekTrend();
+  const ceiling=trend==='bodyBattery'?100:Math.max(1,...known,...days.map(x=>was.get(x.date)?.[trend]).filter(Number.isFinite));
   const format=v=>v==null?'—':trend==='busy'||trend==='sleepMinutes'?Math.floor(v/60)+'u'+String(v%60).padStart(2,'0'):num(v);
   const avg=known.length?Math.round(known.reduce((a,b)=>a+b)/known.length):null;
-  return '<section class="panel"><h3>Week '+weekNumber(state.daily.day)+'<small>'+(known.length?'gemiddeld '+format(avg):'geen metingen')+'</small></h3>'+choose('trend',Object.entries(measures),trend)+'<div class="bars7 tall series gap">'+days.map(x=>btn('pick:'+x.date,'<span>'+format(x[trend])+'</span><i><b style="height:'+(x[trend]==null?0:100*x[trend]/ceiling)+'%"></b></i>'+date(x.date,{weekday:'short'}),x.date===state.daily.day?'today':'',longDate(x.date)+' · '+format(x[trend]))).join('')+'</div></section>';
+  const ghost=x=>{const v=was.get(x.date)?.[trend];return Number.isFinite(v)?'<s style="bottom:'+(100*v/ceiling).toFixed(1)+'%"></s>':'';};
+  return '<section class="panel"><h3>Week '+weekNumber(state.daily.day)+'<small>'+(known.length?'gemiddeld '+format(avg):'geen metingen')+'</small></h3>'+choose('trend',Object.entries(measures),trend)+compare+'<div class="bars7 tall series gap">'+days.map(x=>btn('pick:'+x.date,'<span>'+format(x[trend])+'</span><i><b style="height:'+(x[trend]==null?0:100*x[trend]/ceiling)+'%"></b>'+ghost(x)+'</i>'+date(x.date,{weekday:'short'}),x.date===state.daily.day?'today':'',longDate(x.date)+' · '+format(x[trend])+(was.get(x.date)?.[trend]!=null?' · vorige week '+format(was.get(x.date)[trend]):''))).join('')+'</div>'+(compare?'<p class="legendLine"><s></s>Streepje: dezelfde dag vorige week</p>':'')+'</section>';
 }
 // Jaartotalen in leesbare eenheden.
 function amount(field,x){
@@ -93,7 +105,7 @@ function profilePage(){
 }
 function prefsPage(){
   return '<div class="settings"><form class="panel narrow" id="prefs"><h3>Weergave</h3><p>Deze voorkeuren gelden voor dit apparaat.</p><label>Weergavenaam<input name="name" maxlength="28" required autocomplete="off" value="'+esc(display())+'"></label>'+
-    '<fieldset><legend>Thema</legend>'+picks('theme',[['dark','Donker'],['light','Licht'],['auto','Automatisch']],themePick())+'</fieldset><fieldset><legend>Beweging</legend>'+picks('motion',[['full','Volledig'],['calm','Rustig'],['still','Uit']],motion())+'</fieldset><div class="actions"><button class="primary">Opslaan</button>'+(demo||state.game.latest.length?btn('replay','Voorbeeld bekijken','ghost'):'')+'</div></form>'+
+    '<fieldset><legend>Thema</legend>'+picks('theme',[['dark','Donker'],['light','Licht'],['auto','Automatisch']],themePick())+'</fieldset><fieldset><legend>Beweging</legend>'+picks('motion',[['full','Volledig'],['calm','Rustig'],['still','Uit']],motion())+'</fieldset><fieldset><legend>Geluid</legend>'+picks('sound',[['off','Uit'],['on','Aan']],pref('sound')==='on'?'on':'off')+'</fieldset><div class="actions"><button class="primary">Opslaan</button>'+(demo||state.game.latest.length?btn('replay','Voorbeeld bekijken','ghost'):'')+'</div></form>'+
     alertsPanel()+ledPanel()+
     '<section class="panel narrow"><h3>Back-ups</h3><div id="backups">'+(demo?'<p>De demo bewaart niets.</p>':'<p>Back-ups ophalen…</p>')+'</div></section>'+
     (demo?'':'<section class="panel narrow"><h3>Account<small>Atlas '+esc(state.daily.version)+'</small></h3><div class="actions">'+btn('page:link','Koppelingen','soft')+btn('logout','Afmelden','ghost')+'</div></section>')+'</div>';
@@ -150,5 +162,5 @@ Object.assign(handlers,{
   trend(v){trend=v;render(false);}
 });
 submits.prefs=b=>{
-  set('name',b.name.trim()||'Speler');set('motion',b.motion);set('theme',b.theme);applyMotion();applyTheme();render();toast('Opgeslagen');
+  set('name',b.name.trim()||'Speler');set('motion',b.motion);set('sound',b.sound==='on'?'on':'off');if(b.sound==='on')sound('tick');set('theme',b.theme);applyMotion();applyTheme();render();toast('Opgeslagen');
 };

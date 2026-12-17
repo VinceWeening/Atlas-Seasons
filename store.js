@@ -4,9 +4,9 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {add,check,day,local,monday,number,planTime,version} from './base.js';
-import {level,rankOf,ranks,season,skillCost,skills} from './rules.js';
+import {level,rankOf,ranks,rewards,season,skillCost,skills} from './rules.js';
 import {challenges} from './challenges.js';
-import {run,seasons} from './season.js';
+import {seasons,streak} from './season.js';
 import {achievements} from './achievements.js';
 import {backups,daily as backup} from './backup.js';
 import {weekplans} from './week.js';
@@ -81,6 +81,18 @@ export function open(file,settings) {
     db.prepare('INSERT OR REPLACE INTO context VALUES(?,?)').run(d,JSON.stringify(next));
     return context(d);
   }
+  // De weekbaas is je zwaarste challenge van een paar keer per week. Haal je het weekdoel, dan krijg je een bonus.
+  function bossOf(list) {
+    return list.filter(r=>r.cadence!=='day').sort((a,b)=>b.effort-a.effort||b.xp-a.xp||a.id.localeCompare(b.id))[0]?.id??null;
+  }
+  function bosses(today) {
+    const out=[];
+    for(let w=monday(today.slice(0,4)+'-01-01');w<=today;w=add(w,7)){
+      const b=plan(w).routines.find(r=>r.boss);
+      if(b?.reached&&b.reached<=today&&b.reached.slice(0,4)===today.slice(0,4))out.push({id:'boss:'+w,kind:'boss',day:b.reached,xp:rewards.boss,skill:b.skill});
+    }
+    return out;
+  }
   function agenda(week) {
     const known=Array.from({length:7},(_,i)=>context(add(week,i)).busyMinutes).filter(Number.isInteger);
     const minutes=known.reduce((a,b)=>a+b,0),c=settings();
@@ -89,11 +101,12 @@ export function open(file,settings) {
   function plan(d) {
     const week=monday(day(d)),{known,minutes,index}=agenda(week),choice=weekly.get(week);
     const done=all("SELECT day,routine FROM latest WHERE action='done' AND day BETWEEN ? AND ?",week,add(week,6));
+    const list=quests.list(),boss=bossOf(list);
     return {week,knownDays:known,busyMinutes:minutes,mode:['busy','normal','quiet'][index],choice:choice?.mode??null,
-      routines:quests.list().map(r=>{
-        const count=done.filter(x=>x.routine===r.id).length;
+      routines:list.map(r=>{
+        const mine=done.filter(x=>x.routine===r.id),count=mine.length;
         const target=weekly.goal(choice,r)??r.targets[index];
-        return {...r,target,count,remaining:Math.max(0,target-count)};
+        return {...r,target,count,remaining:Math.max(0,target-count),...(r.id===boss?{boss:true,reached:target>0&&count>=target?mine.map(x=>x.day).sort()[target-1]:null}:{})};
       })};
   }
   // Alleen afgesloten keuzes tellen. Recente en gelijknamige weekdagen wegen zwaarder.
@@ -226,7 +239,8 @@ export function open(file,settings) {
         for(const r of have.values())if(!ids.has(r.id)&&removable(r))db.prepare('DELETE FROM awards WHERE id=?').run(r.id);
       };
       const open=play.open(today);
-      reconcile(play.earned(today),r=>r.kind!=='achievement'&&open.includes(r.id.split(':')[1]));
+      reconcile(play.earned(today),r=>!['achievement','boss'].includes(r.kind)&&open.includes(r.id.split(':')[1]));
+      reconcile(bosses(today),r=>r.kind==='boss'&&r.id.slice(5)<=today);
       // Een achievement blijft van jou. Alleen een vergissing van vandaag draait weer terug.
       reconcile(medals.earned(today),r=>r.kind==='achievement'&&r.made===today);
       db.exec('COMMIT');
@@ -250,14 +264,16 @@ export function open(file,settings) {
   }
   function game(d) {
     const year=d.slice(0,4),w=wrapped(year),list=medals.overview();
-    const days=run(all("SELECT DISTINCT day FROM latest WHERE action='done' AND day<=? ORDER BY day",d).map(r=>r.day));
+    const days=streak(all("SELECT DISTINCT day FROM latest WHERE action='done' AND day<=? ORDER BY day",d).map(r=>r.day),d);
     const best=skillList(d).sort((a,b)=>b.xp-a.xp)[0];
     return {season:season(year,d),next:d.slice(5)>='11-01'?season(String(Number(year)+1),d):null,
       level:w.level,into:w.into,need:w.need,xp:w.xp,rank:w.rank,nextRank:ranks.find(r=>r.from>w.level)??null,
       lifetime:{level:w.lifetimeLevel,into:w.lifetimeInto,need:w.lifetimeNeed,xp:w.lifetimeXP},
-      title:best?.xp?best.title:null,streak:days.last&&days.last>=add(d,-1)?days.current:0,
+      title:best?.xp?best.title:null,streak:days.days,rest:days.rest.filter(x=>x>=monday(d)),
       won:list.filter(a=>a.day).length,total:list.length,latest:list.filter(a=>a.day).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,4),
-      fresh:list.filter(a=>a.fresh)};
+      fresh:list.filter(a=>a.fresh),
+      // Wat bijna binnen is, voor Vandaag. Geheime en verlopen achievements blijven erbuiten.
+      nearly:list.filter(a=>!a.day&&!a.expired&&a.need&&a.value<a.need&&a.value/a.need>=.6).sort((a,b)=>b.value/b.need-a.value/a.need).slice(0,2)};
   }
   function series(from,to) {
     const out=new Map();

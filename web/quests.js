@@ -16,7 +16,8 @@ function questRow(r){
   const now=state.daily.current.find(x=>x.routine===r.id),ok=now?.action==='done';
   const how=r.verify?'vinkt zichzelf af':'zelf afvinken';
   const status=r.archived?'Gearchiveerd':weekCount(r)+(r.cadence==='day'&&ok?' · vandaag klaar':'');
-  return btn('task:'+r.id,tile(r.skill)+'<span><b>'+esc(r.label)+'</b><sub>'+esc(r.skill)+' · '+duration(r.minutes)+' · '+how+'</sub></span>'+
+  const boss=state.daily.week.routines.find(x=>x.id===r.id)?.boss?'<span class="bossTag">'+icon('bolt')+'Weekbaas</span>':'';
+  return btn('task:'+r.id,tile(r.skill)+'<span><b>'+esc(r.label)+'</b>'+boss+'<sub>'+esc(r.skill)+' · '+duration(r.minutes)+' · '+how+'</sub></span>'+
     '<span class="state '+skillClass(r.skill)+(r.target&&r.count>=r.target?' good':'')+'">'+status+(r.archived?'':weekSteps(r))+'</span>'+
     '<span class="right"><span class="xp">+'+r.xp+' XP</span><span class="pips" title="'+efforts[r.effort]+'">'+[1,2,3].map(n=>'<i class="'+(n<=r.effort?'on':'')+'"></i>').join('')+'</span></span>'+icon('right'),'quest');
 }

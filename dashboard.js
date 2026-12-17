@@ -11,7 +11,7 @@ import {add,between,monday} from './base.js';
 import {evidence,rewards,season,xpByEffort} from './rules.js';
 import {goalMetrics} from './season.js';
 
-export const files=new Map([['/','index.html'],...['style.css','theme.js','touch.js','app.js','home.js','agenda.js','art.js','planet.js','feel.js','today.js','quests.js','season.js','player.js','plan.js','events.js','drag.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','icon-mask.png','start-1320x2868.png','start-1260x2736.png','start-1206x2622.png','start-1290x2796.png','start-1179x2556.png','start-1170x2532.png','start-1284x2778.png','start-1125x2436.png','start-1242x2688.png','start-828x1792.png','start-750x1334.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
+export const files=new Map([['/','index.html'],...['style.css','theme.js','touch.js','app.js','home.js','agenda.js','art.js','planet.js','feel.js','rituals.js','today.js','quests.js','season.js','player.js','plan.js','events.js','drag.js','week.js','recap.js','alerts.js','meldingen.js','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','icon-mask.png','start-1320x2868.png','start-1260x2736.png','start-1206x2622.png','start-1290x2796.png','start-1179x2556.png','start-1170x2532.png','start-1284x2778.png','start-1125x2436.png','start-1242x2688.png','start-828x1792.png','start-750x1334.png','geist.woff2','geist-mono.woff2'].map(f=>['/'+f,f])]);
 const types={html:'text/html',css:'text/css',js:'text/javascript',webmanifest:'application/manifest+json',png:'image/png',woff2:'font/woff2'};
 const secret=new Set(['key','token','clientSecret']);
 const nonce=()=>randomBytes(32).toString('hex');
@@ -153,7 +153,9 @@ export function dashboard(store,sync,mode,planning=null,push=null,led=null){
       // Vanaf vrijdag kun je de volgende week klaarzetten. Op maandag en dinsdag staat je terugblik klaar.
       const week=monday(now),ahead=add(week,7),weekday=between(week,now),last=add(week,-7);
       const planNext=weekday>=4&&!store.weekly.get(ahead)?ahead:null,lastXP=weekday<=1?store.play.xpBetween(last,add(week,-1)):0;
-      send({now,daily,days,added,planNext,recap:lastXP?{key:last,xp:lastXP}:null,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status(),planning:planning?.status()??null,led:led?.info()??null});return true;
+      // Dezelfde dagen van vorige week, voor de trend op Statistieken.
+      const before=store.series(add(daily.week.week,-7),add(daily.week.week,-1));
+      send({now,daily,days,before,added,planNext,recap:lastXP?{key:last,xp:lastXP}:null,year:store.wrapped(d.slice(0,4)),game:store.game(d),goals:store.play.goals(d.slice(0,4),now),status:sync.status(),planning:planning?.status()??null,led:led?.info()??null});return true;
     }
     if(route==='GET season'){send(seasonPage(url.searchParams.get('year')||local()[0].slice(0,4)));return true;}
     if(['POST goal','POST goal-step','POST goal-remove','POST bingo','POST capsule'].includes(route)){

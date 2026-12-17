@@ -25,7 +25,11 @@ struct AtlasApp: App {
         }
         .onChange(of: phase) { _, now in
             if now == .background { WidgetCenter.shared.reloadAllTimelines() }
-            if now == .active { Task { await tidy() } }
+            if now == .active {
+                Task { await tidy() }
+                // Een opdracht uit Siri of Opdrachten kan een scherm hebben gekozen.
+                if let open = Atlas.store.string(forKey: "open") { Atlas.store.removeObject(forKey: "open"); page = open }
+            }
         }
     }
 
@@ -41,6 +45,12 @@ struct AtlasShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: StartChallenge(), phrases: ["Start mijn challenge in \(.applicationName)", "Start \(.applicationName)"],
                     shortTitle: "Start challenge", systemImageName: "play.fill")
+        AppShortcut(intent: CompleteNextChallenge(), phrases: ["Vink mijn challenge af in \(.applicationName)", "Klaar in \(.applicationName)"],
+                    shortTitle: "Vink af", systemImageName: "checkmark.circle.fill")
+        AppShortcut(intent: ShowLevel(), phrases: ["Wat is mijn level in \(.applicationName)", "Mijn stand in \(.applicationName)"],
+                    shortTitle: "Mijn level", systemImageName: "chart.bar.fill")
+        AppShortcut(intent: OpenAtlasPage(), phrases: ["Open \(\.$page) in \(.applicationName)"],
+                    shortTitle: "Open scherm", systemImageName: "rectangle.portrait.on.rectangle.portrait")
     }
 }
 

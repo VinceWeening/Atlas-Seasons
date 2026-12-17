@@ -175,6 +175,18 @@ export function seasons(db,{facts,list}){
   }
   return {goals,saveGoal,stepGoal,removeGoal,bingo,setBingo,capsule,addCapsule,records,archive,earned,open,xpBetween};
 }
+// Je reeks mag één dag per week overslaan: een rustdag. Vandaag telt pas mee als je iets afrondt.
+export function streak(days,today){
+  const have=new Set(days),rest=[],used=new Set();
+  let at=have.has(today)?today:add(today,-1),n=0;
+  while(true){
+    if(have.has(at)){n++;at=add(at,-1);continue;}
+    const week=monday(at);
+    if((n||at===add(today,-1))&&!used.has(week)&&have.has(add(at,-1))){used.add(week);rest.push(at);at=add(at,-1);continue;}
+    break;
+  }
+  return {days:n,rest};
+}
 export function run(days){
   let longest=0,now=0,previous=null,end=null;
   for(const d of days){

@@ -89,15 +89,20 @@ function atlasCard(){
   return '<section class="panel atlas"><div class="atlasHead">'+orb+'<div><b>Atlas</b><sub>Bijgewerkt om '+clock(state.loaded)+'</sub></div>'+(past?'':btn('why','Waarom?','ghost'))+'</div><p class="say">'+esc(advice(p))+'</p>'+
     (chips?'<div class="chips">'+chips+'</div>':'')+
     (p?btn('task:'+p.r.id,tile(p.r.skill)+'<span><b>'+esc(p.r.label)+'</b><sub>'+(p.at!=null?hm(p.at)+'–'+hm(p.at+p.r.minutes)+(p.r.travel?' · vertrek '+hm(p.at-p.r.travel):''):duration(p.r.minutes))+' · +'+p.r.xp+' XP '+esc(p.r.skill)+'</sub></span>','proposal'):'')+
-    (past?'':'<div class="actions">'+go+(p&&p.count>1?btn('alternative','Alternatief','soft'):'')+(p?btn('event-busy:'+[d.day,p.r.id,p.at??'',0].join('|'),'Kan niet','soft'):'')+(isToday()?btn('calm',calm?'Toch gewoon':'Rustig aan',p?'ghost':'soft'):'')+'</div>')+'</section>';
+    (past?'':'<div class="actions">'+go+(p&&p.count>1?btn('alternative','Alternatief','soft'):'')+(p?btn('event-busy:'+[d.day,p.r.id,p.at??'',0].join('|'),'Kan niet','soft'):'')+(isToday()?btn('calm',calm?'Toch gewoon':'Rustig aan',p?'ghost':'soft'):'')+'</div>')+
+    (evening()&&pref('closed')!==state.now?btn('close-day',icon('moon')+'<span>Dag afsluiten<sub>Kijk terug en zet morgen klaar</sub></span>'+icon('right'),'closeDay'):'')+'</section>';
 }
+// Waarom dit advies: elke factor als balk, met in woorden wat Atlas ermee doet.
 function why(){
-  const d=state.daily,w=d.week,p=proposal(),seen=p&&d.insights.find(i=>i.id===p.r.id);
-  show('Waarom dit advies?','<p>Atlas volgt vaste regels met je eigen gegevens. Er gaat niets naar een taalmodel.</p>'+
-    line('Agenda deze week',w.knownDays?hours(w.busyMinutes)+' · '+w.knownDays+' van 7 dagen bekend':'Niet gekoppeld')+
-    line('Weekdoelen',w.choice?'Jouw keuze: '+choiceName[w.choice]:{busy:'Lager, want je week is druk',normal:'Normaal',quiet:'Ruimer, want je week is rustig'}[w.mode])+
-    line('Energie',d.lighter?'Laag · hooguit één lichte challenge':'Geen reden om het rustiger aan te doen')+
-    (p?line(p.r.label,p.r.count+' van '+p.r.target+' deze week')+(seen?.samples>=4?line('Jouw keuzes in 8 weken',seen.done+' van '+seen.samples+' keer gedaan'):''):'')+
+  const d=state.daily,w=d.week,c=d.context,p=proposal(),seen=p&&d.insights.find(i=>i.id===p.r.id);
+  const energy=c.energy??d.overrides?.energy??c.bodyBattery;
+  const bar=(label,v,max,text,low)=>'<div class="factor'+(low?' low':'')+'"><span><b>'+esc(label)+'</b><sub>'+(low?'Let op · ':'')+esc(text)+'</sub></span>'+meter(v,max,label)+'</div>';
+  show('Waarom dit advies?','<p>Atlas volgt vaste regels met je eigen gegevens. Er gaat niets naar een taalmodel.</p><div class="factors">'+
+    (w.knownDays?bar('Agenda deze week',w.busyMinutes,40*60,hours(w.busyMinutes)+' · '+(w.choice?'jouw keuze: '+choiceName[w.choice]:{busy:'druk, dus lagere weekdoelen',normal:'gewone week',quiet:'rustig, dus ruimere weekdoelen'}[w.mode]),w.mode==='busy'):line('Agenda','Niet gekoppeld'))+
+    (energy!=null?bar('Energie',energy,100,energy+' van 100 · '+(d.lighter?'hooguit één lichte challenge':'geen reden om het rustiger aan te doen'),d.lighter):line('Energie',d.lighter?'Laag':'Geen meting'))+
+    (c.sleepMinutes!=null?bar('Slaap',c.sleepMinutes,480,duration(c.sleepMinutes)+(c.sleepMinutes<360?' · kort, dus rustiger':''),c.sleepMinutes<360):'')+
+    (p?bar(p.r.label,p.r.count,Math.max(1,p.r.target),p.r.count+' van '+p.r.target+' deze week · nog '+Math.max(0,p.r.target-p.r.count)+' te gaan'):'')+
+    (seen?.samples>=4?bar('Jouw keuzes in 8 weken',seen.done,seen.samples,seen.done+' van '+seen.samples+' keer gedaan'):'')+'</div>'+
     (p?.slot?line('Vrije tijd',hm(p.slot[0])+' tot '+hm(p.slot[1])):'')+
     '<p class="gap">Je eigen energie uit de check-in gaat altijd voor op Body Battery en slaap.</p>'+btn('checkin','Check-in invullen','soft'));
 }
@@ -107,8 +112,9 @@ function taskRow(r){
   const note=ok?(now.via?'<span class="good">Geverifieerd · '+esc(now.via)+'</span>':'<span class="good">Voltooid</span>'):
     a==='accept'?'Gepland'+(now.at?' om '+now.at.replace(':','.'):'')+(now.note?' · '+esc(now.note):''):a==='defer'?'Uitgesteld':a==='skip'?'Overgeslagen':
     r.proof?.value!=null&&r.verify.min>1?num(r.proof.value)+' van '+num(r.verify.min)+' '+u:r.cadence==='week'?weekCount(r):duration(r.minutes);
+  const boss=r.boss?'<span class="bossTag'+(r.reached?' won':'')+'">'+icon(r.reached?'check':'bolt')+(r.reached?'Weekbaas verslagen':'Weekbaas · +100 XP')+'</span>':'';
   return '<div class="task '+(ok?'isDone':'')+'" data-flip="task-'+esc(r.id)+'">'+btn('done:'+r.id,'<i>'+icon('check')+'</i>','tick',(ok?'Heropen ':'Voltooi ')+r.label,pressed(ok)+(d.day>state.now?' disabled':''))+
-    btn('task:'+r.id,'<span><b>'+esc(r.label)+'</b><sub class="'+skillClass(r.skill)+'"><i class="dot"></i>'+esc(r.skill)+' · '+note+'</sub></span><span class="xp">+'+r.xp+'</span>','taskMain')+'</div>';
+    btn('task:'+r.id,'<span><b>'+esc(r.label)+'</b>'+boss+'<sub class="'+skillClass(r.skill)+'"><i class="dot"></i>'+esc(r.skill)+' · '+note+'</sub></span><span class="xp">+'+r.xp+'</span>','taskMain')+'</div>';
 }
 const taskAction=id=>state.daily.current.find(x=>x.routine===id&&x.action!=='undo')?.action;
 const taskRows=()=>state.daily.week.routines.filter(r=>r.cadence==='day'||state.daily.suggestions.includes(r.id)||taskAction(r.id));
@@ -207,9 +213,11 @@ function goalsPanel(){
   return '<section class="panel goals"><h3>Jaardoelen'+btn('page:season',rows.length?'Alle doelen':'Doel kiezen','ghost')+'</h3>'+(rows.map(goalRow).join('')||'<p>Kies wat je dit seizoen wilt halen. Atlas houdt de stand bij.</p>')+'</section>';
 }
 function prizePanel(){
-  const g=state.game;
-  if(!g.latest.length)return '';
-  return '<section class="panel prizes"><h3>Laatst behaald'+btn('page:medals',g.won+' van '+g.total,'ghost')+'</h3>'+g.latest.map(a=>btn('medal:'+a.id,badge(a)+'<span><b>'+esc(a.name)+'</b><sub>'+shortDate(a.day)+'</sub></span><small class="rar r-'+a.rarity+'">'+rarities[a.rarity]+'</small>','prize')).join('')+'</section>';
+  const g=state.game,near=g.nearly??[];
+  if(!g.latest.length&&!near.length)return '';
+  return '<section class="panel prizes"><h3>'+(near.length?'Bijna binnen':'Laatst behaald')+btn('page:medals',g.won+' van '+g.total,'ghost')+'</h3>'+
+    near.map(a=>btn('medal:'+a.id,badge(a)+'<span><b>'+esc(a.name)+'</b><sub>Nog '+num(a.need-a.value)+' · +'+num(a.xp)+' XP</sub>'+meter(a.value,a.need,a.name)+'</span>','prize near r-'+a.rarity)).join('')+
+    (near.length&&g.latest.length?'<h4>Laatst behaald</h4>':'')+g.latest.slice(0,near.length?1:3).map(a=>btn('medal:'+a.id,badge(a)+'<span><b>'+esc(a.name)+'</b><sub>'+shortDate(a.day)+'</sub></span><small class="rar r-'+a.rarity+'">'+rarities[a.rarity]+'</small>','prize')).join('')+'</section>';
 }
 function homePage(){
   return skyHero()+'<div class="home"><div class="stack c1">'+dayPanel()+'</div><div class="stack c2">'+atlasCard()+weekNotes()+taskList()+goalsPanel()+'</div><div class="stack c3">'+healthPanel()+weekPanel()+ledCard()+prizePanel()+'</div></div>';
@@ -228,6 +236,8 @@ Object.assign(handlers,{
   },
   new(){
     const item=(act,k,title,text)=>btn(act,'<i class="tile">'+icon(k)+'</i><span>'+title+'<sub>'+text+'</sub></span>'+icon('right'));
-    show('Nieuw','<div class="menuList">'+item('event-form:'+(state.daily.day>=state.now?state.daily.day:''),'calendar','Afspraak','Zet iets in je agenda')+item('event-new:'+(state.daily.day>=state.now?state.daily.day:''),'moon','Er komt iets tussen','Ziek, te moe of iets wat je planning doorkruist')+item('checkin','heart','Check-in','Energie, slaap of stappen invullen')+item('quest-edit:new','target','Eigen challenge','Elke dag of een paar keer per week')+item('goal-edit:new','flag','Jaardoel','Een doel voor dit of het volgende seizoen')+item('date','calendar','Andere dag','Terugkijken of vooruitplannen')+'</div>');
+    // Eerst de slimste keuze: de challenge die Atlas nu voorstelt, in je eerstvolgende vrije tijd.
+    const p=isToday()&&proposal(),best=!p?'':btn(p.at!=null?'plan:'+p.r.id+'|'+hm(p.at).replace('.',':'):'accept:'+p.r.id,tile(p.r.skill)+'<span>'+(p.at!=null?'Om '+hm(p.at)+': ':'Vandaag: ')+esc(p.r.label)+'<sub>Atlas stelt dit voor · +'+p.r.xp+' XP</sub></span>'+icon('right'),'best');
+    show('Nieuw',best+'<div class="menuList">'+item('event-form:'+(state.daily.day>=state.now?state.daily.day:''),'calendar','Afspraak','Zet iets in je agenda')+item('event-new:'+(state.daily.day>=state.now?state.daily.day:''),'moon','Er komt iets tussen','Ziek, te moe of iets wat je planning doorkruist')+item('checkin','heart','Check-in','Energie, slaap of stappen invullen')+item('quest-edit:new','target','Eigen challenge','Elke dag of een paar keer per week')+item('goal-edit:new','flag','Jaardoel','Een doel voor dit of het volgende seizoen')+item('date','calendar','Andere dag','Terugkijken of vooruitplannen')+'</div>');
   }
 });

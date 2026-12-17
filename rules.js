@@ -14,7 +14,7 @@ export function totalFor(n,need=cost){
   return sum;
 }
 export const xpByEffort={1:25,2:60,3:100};
-export const rewards={common:25,uncommon:75,rare:200,epic:500,legendary:1000,mythic:2500,secret:150,goal:500,bingo:150,bingoLine:500};
+export const rewards={common:25,uncommon:75,rare:200,epic:500,legendary:1000,mythic:2500,secret:150,goal:500,bingo:150,bingoLine:500,boss:100};
 
 export const ranks=[['Brons',1],['Zilver',10],['Goud',20],['Platina',28],['Diamant',36],['Crystal',45],['Legendary',55],['Mythic',70]]
   .map(([name,from])=>({name,from}));

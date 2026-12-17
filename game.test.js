@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {config,open} from './store.js';
 import {add} from './base.js';
 import {cost,level,rankOf,season,totalFor} from './rules.js';
+import {streak} from './season.js';
 import {applyRestore,backups,daily} from './backup.js';
 import {weekGoal} from './week.js';
 import {period,weekNumber} from './recap.js';
@@ -293,5 +294,44 @@ test('terugblik: periodes, cijfers en wat nog niet begonnen is',()=>{
   assert.throws(()=>db.recap.build('season','2027',today),/nog niet begonnen/);
   const shelf=db.recap.shelf(today);
   assert.deepEqual([shelf.season.map(x=>x.key),shelf.month.map(x=>x.key),shelf.week.map(x=>x.key)],[['2026'],['2026-12'],['2026-12-14','2026-12-07']]);
+  db.close();
+});
+
+test('reeks: één rustdag per week redt je reeks, twee niet',()=>{
+  // Woensdag 16 december 2026. Maandag gemist, de rest gedaan: rustdag op maandag.
+  assert.deepEqual(streak(['2026-12-11','2026-12-12','2026-12-13','2026-12-15','2026-12-16'],'2026-12-16'),{days:5,rest:['2026-12-14']});
+  // Vandaag nog open en gisteren gemist: gisteren is je rustdag, de reeks staat nog.
+  assert.deepEqual(streak(['2026-12-13','2026-12-14'],'2026-12-16'),{days:2,rest:['2026-12-15']});
+  // Twee gaten in dezelfde week breken de reeks bij het tweede gat.
+  assert.equal(streak(['2026-12-14','2026-12-16','2026-12-18'],'2026-12-18').days,2);
+  // In een nieuwe week mag het weer.
+  assert.deepEqual(streak(['2026-12-11','2026-12-13','2026-12-15'],'2026-12-15'),{days:3,rest:['2026-12-14','2026-12-12']});
+  assert.equal(streak([],'2026-12-16').days,0);
+  assert.equal(streak(['2026-12-10'],'2026-12-16').days,0);
+});
+
+test('weekbaas: bonus bij je weekdoel, één keer, en terug bij ongedaan maken',()=>{
+  const db=fresh(),week='2026-12-14';
+  const boss=db.today(week).week.routines.find(r=>r.boss);
+  assert.equal(boss.id,'gym');
+  assert.equal(db.today(week).week.routines.filter(r=>r.boss).length,1);
+  const count=()=>db.wrapped('2026').bonus;
+  const before=count();
+  for(let i=0;i<boss.target;i++)db.record({date:add(week,i),routine:'gym',action:'done'});
+  const day=add(week,boss.target-1);
+  db.settle(day);db.settle(day);
+  assert.equal(db.today(day).week.routines.find(r=>r.boss).reached,day);
+  const bonus=count()-before;
+  assert.ok(bonus>=100);
+  db.record({date:day,routine:'gym',action:'undo'});db.settle(day);
+  assert.ok(count()-before<=bonus-100);
+  db.close();
+});
+
+test('bijna binnen toont alleen open achievements boven 60 procent',()=>{
+  const db=fresh(),g=db.game('2026-12-16');
+  assert.ok(Array.isArray(g.nearly)&&g.nearly.length<=2);
+  for(const a of g.nearly)assert.ok(a.value<a.need&&a.value/a.need>=.6);
+  assert.ok(Array.isArray(g.rest));
   db.close();
 });

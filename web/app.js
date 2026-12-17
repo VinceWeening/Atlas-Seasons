@@ -85,9 +85,10 @@ async function load(){
   const req=++serial;
   const data=await api('/ui/overview'+(chosen?'?date='+chosen:''));
   if(req!==serial)return;
+  if(booted){const wait=600-(Date.now()-booted);booted=0;if(wait>0)await new Promise(r=>setTimeout(r,wait));}
   state=data;state.loaded=Date.now();render();
   if(data.added?.length)toast('Geverifieerd: '+data.added.map(x=>x.label).join(', '));
-  celebrate();
+  celebrate();firstRun();
 }
 // Pagina's met eigen gegevens tonen eerst wat er al was en verversen daarna.
 const pageData={};
@@ -115,10 +116,16 @@ function sidebar(){
     '<nav aria-label="Hoofdmenu">'+['home','planner','week','quest','skills','medals','chart'].map(nav).join('')+'<div class="group">Seizoen</div>'+['season','recap','link','gear','user'].map(nav).join('')+'</nav>'+switcher()+
     '<div class="asideend">'+btn('page:user',ring(g.into/g.need,initials())+'<div>'+esc(display())+'<sub>Level '+g.level+' · '+esc(g.rank)+'</sub></div>','account')+(demo?'':small('logout','logout','Afmelden'))+'</div></aside>';
 }
+// Je volgende afspraak van vandaag, onder de titel. Zo zie je zonder te scrollen wanneer je weg moet.
+function nextUp(){
+  if(state.daily.day!==state.now)return '';
+  const now=minuteOf(Date.now()),e=(dayEvents(state.now)??[]).find(x=>!x.allDay&&x.kind!=='rest'&&x.from>now);
+  return e?'<span class="nextUp">'+icon('calendar')+hm(e.from)+' '+esc(e.title)+(e.from-now<=60?' · over '+(e.from-now)+' min':'')+'</span>':'';
+}
 function heading(){
   const d=state.daily.day,s=state.game.season,today=d===state.now,s0=state.daily.week.week;
   const title=page==='home'&&!today?longDate(d):pages[page][0];
-  const sub=page==='home'?(today?longDate(d)+' · week ':'Week ')+weekNumber(d)+' · dag '+s.day+' van '+s.days:
+  const sub=page==='home'?(today?longDate(d)+' · week ':'Week ')+weekNumber(d)+' · dag '+s.day+' van '+s.days+nextUp():
     page==='quest'?questSub():page==='medals'?state.game.won+' van '+state.game.total+' verzameld':page==='skills'?'Levels tellen over alle seizoenen':page==='chart'?esc(s.name):page==='planner'?weekSpan(s0):page==='week'?weekSpan(planWeek()):page==='recap'?'Terugkijken op je weken, maanden en seizoenen':'';
   const left=page==='home'?'<div class="dayNav actions">'+small('shift:-1','left','Vorige dag')+(today?'':btn('pick:'+state.now,'Vandaag','ghost'))+small('shift:1','right','Volgende dag')+'</div>':page==='planner'?plannerNav():'';
   const right=page==='home'?btn('new',icon('plus')+'<span>Nieuw</span>','soft new','Nieuw'):
@@ -250,7 +257,7 @@ async function choice(id,act,reason=''){
   const r=await api('/v1/checkin',{date:state.daily.day,routine:id,action:act,reason});
   modal.close();await load();
   if(act==='done')reward(r.xp,routine(id)?.skill??'',{level,into,need},'undo:'+id);
-  else toast({undo:'Weer open',accept:'Staat op je planning'+inGoogle(),defer:'Uitgesteld',skip:'Overgeslagen'}[act]);
+  else toast({undo:'Weer open',accept:'Staat op je planning'+inGoogle(),defer:'Uitgesteld',skip:'Overgeslagen'}[act],['defer','skip'].includes(act)?'undo:'+id:null,'Ongedaan');
 }
 function error(e){
   const box=modal.open?modal.querySelector('.warning'):!state?root.querySelector('.warning'):null;
@@ -310,7 +317,13 @@ addEventListener('hashchange',()=>{const to=linked();history.replaceState(null,'
 const asked=new URLSearchParams(location.search).get('wissel');
 if(asked)set('wissel',asked==='1'?'1':'');
 if(location.hash||asked)history.replaceState(null,'','/');
-(async()=>{if(demo||sessionStorage.atlas||await tailscale())await load();else login();alertsRenew();})().catch(e=>{login();error(e);});
+// Duurt het laden even, dan draait er een planeet. Die blijft minstens een halve seconde staan, zodat het niet flitst.
+let booted=0;
+async function boot(){
+  const late=setTimeout(()=>{if(state)return;root.innerHTML='<div class="boot planetBoot" role="status" aria-label="Atlas laden">'+globeSlot('bootGlobe')+'<p>Je planeet laden…</p></div>';globe.mount(true);booted=Date.now();},180);
+  try{await load();}finally{clearTimeout(late);}
+}
+(async()=>{if(demo||sessionStorage.atlas||await tailscale())await boot();else login();alertsRenew();})().catch(e=>{login();error(e);});
 // Seasons gebruikt alleen meldingen.js. Op dit adres kan er nog een service worker van een andere app staan,
 // die bij een weggevallen verbinding zijn eigen pagina teruggeeft. Ruim die op.
 navigator.serviceWorker?.getRegistrations().then(async all=>{
