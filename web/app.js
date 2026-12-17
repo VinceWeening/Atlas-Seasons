@@ -299,7 +299,10 @@ document.addEventListener('submit',async ev=>{
 modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();celebrate();}});
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
 // Een melding opent de pagina waar hij over gaat.
-{const to=location.hash.slice(1);if(Object.hasOwn(pages,to)&&!['house','agendas'].includes(to))page=to;}
+const linked=()=>{const to=location.hash.slice(1);return Object.hasOwn(pages,to)&&!['house','agendas'].includes(to)?to:null;};
+page=linked()??page;
+// Een widget of snelkoppeling opent een scherm terwijl Atlas al draait.
+addEventListener('hashchange',()=>{const to=linked();history.replaceState(null,'','/');if(to&&state)action('page:'+to);});
 const asked=new URLSearchParams(location.search).get('wissel');
 if(asked)set('wissel',asked==='1'?'1':'');
 if(location.hash||asked)history.replaceState(null,'','/');

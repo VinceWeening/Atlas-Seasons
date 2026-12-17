@@ -1,0 +1,105 @@
+import SwiftUI
+import WebKit
+
+/// De web-app zelf, schermvullend. Zo hoeft een scherm maar op één plek gebouwd te worden.
+struct WebScreen: View {
+    let address: URL
+    @Binding var page: String?
+    var forget: () -> Void
+    @State private var failed = false
+    @State private var attempt = 0
+    @State private var dark = true
+
+    var body: some View {
+        ZStack {
+            (dark ? Color(red: 0.043, green: 0.047, blue: 0.059) : Color(red: 0.949, green: 0.957, blue: 0.969)).ignoresSafeArea()
+            if failed {
+                ContentUnavailableView {
+                    Label("Atlas is niet bereikbaar", systemImage: "wifi.exclamationmark")
+                } description: {
+                    Text("Controleer of Tailscale aanstaat en of je server draait.")
+                } actions: {
+                    Button("Opnieuw proberen") { failed = false; attempt += 1 }.buttonStyle(.borderedProminent)
+                    Button("Ander adres", action: forget)
+                }
+            } else {
+                AtlasWeb(address: address, page: $page, failed: $failed, dark: $dark).id(attempt).ignoresSafeArea()
+            }
+        }
+        // De klok en batterij bovenin volgen het thema dat je in Atlas kiest.
+        .preferredColorScheme(dark ? .dark : .light)
+    }
+}
+
+private struct AtlasWeb: UIViewRepresentable {
+    let address: URL
+    @Binding var page: String?
+    @Binding var failed: Bool
+    @Binding var dark: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let view = WKWebView()
+        view.navigationDelegate = context.coordinator
+        view.uiDelegate = context.coordinator
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.allowsLinkPreview = false
+        context.coordinator.watch(view)
+        view.load(URLRequest(url: target(page)))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {
+        context.coordinator.parent = self
+        guard let page else { return }
+        view.load(URLRequest(url: target(page)))
+        Task { @MainActor in self.page = nil }
+    }
+
+    private func target(_ page: String?) -> URL {
+        var parts = URLComponents(url: address, resolvingAgainstBaseURL: false)
+        parts?.path = "/"
+        parts?.fragment = page
+        return parts?.url ?? address
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        var parent: AtlasWeb
+        private var theme: NSKeyValueObservation?
+
+        init(_ parent: AtlasWeb) { self.parent = parent }
+
+        func watch(_ view: WKWebView) {
+            theme = view.observe(\.themeColor, options: [.new]) { [weak self] view, _ in
+                var white: CGFloat = 0
+                guard let color = view.themeColor, color.getWhite(&white, alpha: nil) else { return }
+                DispatchQueue.main.async { self?.parent.dark = white < 0.5 }
+            }
+        }
+
+        /// Andere sites openen in Safari. Binnen de app blijft alleen je eigen Atlas.
+        func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = action.request.url else { return decisionHandler(.cancel) }
+            if url.scheme == "about" || (url.scheme == parent.address.scheme && url.host() == parent.address.host() && url.port == parent.address.port) {
+                return decisionHandler(.allow)
+            }
+            if action.navigationType == .linkActivated, ["https", "http"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
+            decisionHandler(.cancel)
+        }
+
+        func webView(_ view: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = action.request.url, ["https", "http"].contains(url.scheme ?? "") { UIApplication.shared.open(url) }
+            return nil
+        }
+
+        func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { parent.failed = true }
+        }
+
+        /// iOS ruimt het webproces soms op. Laad dan opnieuw in plaats van een leeg scherm te tonen.
+        func webViewWebContentProcessDidTerminate(_ view: WKWebView) { view.reload() }
+    }
+}

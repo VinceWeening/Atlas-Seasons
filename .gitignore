@@ -14,3 +14,8 @@ export.zip
 daily.json
 *.pem
 *.stackdump
+
+# Xcode maakt deze bestanden uit ios/project.yml
+ios/*.xcodeproj/
+ios/*/Info.plist
+ios/*/*.entitlements

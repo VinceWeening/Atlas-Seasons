@@ -5,6 +5,7 @@ import {collector} from './collect/sync.js';
 import {planner} from './collect/planning.js';
 import {alerts} from './alerts.js';
 import {panel} from './panel.js';
+import {widgetNow} from './widget.js';
 import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
@@ -25,7 +26,7 @@ export function api(store,key,sync=collector(store.storage),mode='standard',plan
       const path=url.pathname;
       if(req.method==='GET' && path==='/health') return send({ok:true,service:'atlas-seasons'});
       if(mode==='demo'){
-        const allowed=req.method==='GET'?[...files.keys(),...['overview','schedule','season','medals','skills','challenges','series','backups','week-plan','recaps','recap','panel'].map(r=>'/ui/'+r)]:
+        const allowed=req.method==='GET'?[...files.keys(),...['overview','schedule','season','medals','skills','challenges','series','backups','week-plan','recaps','recap','panel'].map(r=>'/ui/'+r),'/v1/widget']:
           ['/v1/context','/v1/checkin',...['goal','goal-step','goal-remove','bingo','capsule','seen','challenge','challenge-archive','week-plan','moment','event','trip','panel','panel-power','panel-test'].map(r=>'/ui/'+r)];
         check(allowed.includes(path),'Deze functie is uitgeschakeld in de demo',403);
       }
@@ -40,6 +41,7 @@ export function api(store,key,sync=collector(store.storage),mode='standard',plan
       if(req.method==='GET') {
         if(path==='/v1/sources')return send(sync.status());
         if(path==='/v1/day') return send(await ui.dayReport(d));
+        if(path==='/v1/widget') return send(await widgetNow(store,ui.dayReport));
         if(path==='/v1/week') return send({live:store.plan(d),original:store.original(d)});
         if(path==='/v1/history') return send(store.history(d));
         if(path==='/v1/wrapped') return send(store.wrapped(url.searchParams.get('year')??local()[0].slice(0,4)));
