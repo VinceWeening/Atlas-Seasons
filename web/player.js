@@ -119,6 +119,7 @@ function showReveal(list){
   reveal.showModal();
 }
 function celebrate(){
+  if(!state||levelCheck())return;
   const fresh=(state?.game.fresh??[]).filter(a=>!shown.has(a.id));
   if(!fresh.length||document.querySelector('dialog[open]')||document.hidden)return;
   const list=fresh.length>3?fresh:fresh.slice(0,1);
@@ -126,7 +127,7 @@ function celebrate(){
   showReveal(list);
 }
 reveal.addEventListener('close',()=>{
-  const ids=revealed;revealed=[];
+  const ids=revealed;revealed=[];globe.mount();
   if(ids.length)api('/ui/seen',{ids}).catch(error);
   celebrate();
 });

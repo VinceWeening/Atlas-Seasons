@@ -566,3 +566,66 @@ html[data-theme=light]{color-scheme:light;
 /* Toegankelijkheid van iOS: minder doorzichtig, meer contrast. */
 @media(prefers-reduced-transparency:reduce){aside{background:var(--raised)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 @media(prefers-contrast:more){:root{--text-2:#F5F7FA;--text-3:#D0D5DD;--line:#59606D;--line-subtle:#454B57;--line-strong:#7B8493;--box:#AAB2BF}html[data-theme=light]{--text-2:#12151B;--text-3:#2E3542;--line:#8A93A2;--line-subtle:#A9B1BE;--line-strong:#59616E;--box:#3C4452}}
+
+/* Je planeet: het hart van Vandaag. Land = skills, manen = challenges van vandaag, sterren = alles wat je afrondde. */
+.globe{position:absolute;inset:0;border-radius:50%;touch-action:pan-y;cursor:grab}.globe canvas{position:absolute;left:50%;top:50%;width:190%;height:190%;transform:translate(-50%,-50%);pointer-events:none}
+.globeFlat{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 28%,#BFE8FF,#4FA3D6 38%,#23527C 68%,#0E2036)}.drawn .globeFlat{display:none}
+.stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:rgb(var(--ink))}
+.sky{--planet:176px;--rx:236px;--ry:78px;position:relative;display:grid;grid-template-columns:minmax(210px,1fr) minmax(520px,1.3fr) minmax(210px,1fr);align-items:center;gap:0 18px;min-height:232px;margin-bottom:16px;padding:20px 24px;border:1px solid var(--hero-line);border-radius:22px;background:var(--sky);overflow:hidden;isolation:isolate}
+.orbit{position:relative;justify-self:center;width:var(--planet);height:var(--planet);transform:rotate(-9deg)}.orbit .globe{transform:rotate(9deg)}
+.orbit .path{position:absolute;left:50%;top:50%;width:calc(2*var(--rx));height:calc(2*var(--ry));transform:translate(-50%,-50%);border:1px solid rgb(var(--ink)/.2);border-radius:50%;z-index:-1}
+.globeTap{position:absolute;inset:0;border-radius:50%;touch-action:pan-y;cursor:grab}
+.moon{--a:var(--wide);position:absolute;left:calc(50% + cos(var(--a))*var(--rx) - 22px);top:calc(50% - sin(var(--a))*var(--ry) - 22px);width:44px;height:44px;border-radius:50%;rotate:9deg;color:var(--tone)}
+.moon:before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:50%;background:color-mix(in srgb,var(--tone) 16%,var(--moon));border:1.5px solid color-mix(in srgb,var(--tone) 72%,transparent);transition:transform .2s var(--spring),background .2s}
+.moon .icon{width:17px;height:17px}.moon.booked:before{background:color-mix(in srgb,var(--tone) 34%,var(--moon));border-width:2px}.moon.done{color:#0B0C0F}.moon.done:before{background:var(--tone);border-color:var(--tone)}.moon.done .icon{stroke-width:3}
+.moon:hover:before{transform:scale(1.12)}.moon:active:before{transform:scale(.92)}
+.skyText{display:block;justify-self:start;text-align:left;border-radius:12px}.skyText small{display:block;font-size:13px;color:var(--text-2)}.skyText .lvl{display:block;font:600 68px/1 Geist,sans-serif;letter-spacing:-.05em;margin:2px 0 8px -3px}
+.rankLine{display:block;font-size:15px;font-weight:600}.streakLine{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:13px;color:var(--text-2)}.streakLine .icon{width:14px;height:14px;fill:var(--warn);stroke:none}.streakLine b{font-family:var(--mono);color:var(--text)}
+.skyXp{grid-column:1/-1;grid-row:2;display:none}.skyXp .mono{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--text-2);margin-bottom:7px}.skyXp .mono b{color:var(--text)}.skyXp .meter{background:rgb(var(--ink)/.14)}
+.sky .kpis{justify-self:end;display:grid;gap:10px;text-align:right}.sky .kpis b{font-size:20px;line-height:1.25}
+@media(min-width:900px) and (min-height:501px){.sky{grid-template-rows:1fr auto}.skyXp{display:block}.orbit{grid-row:1;grid-column:2}.skyText{grid-row:1;grid-column:1}.sky .kpis{grid-row:1;grid-column:3}}
+.planetShow{position:relative;height:280px;margin:0 -22px 16px;overflow:hidden;background:var(--sky);color:var(--text)}.planetShow .globe{inset:50% auto auto 50%;width:196px;height:196px;translate:-50% -50%}
+.lands{display:flex;gap:2px;height:10px;border-radius:6px;overflow:hidden}.lands span{background:var(--tone);min-width:3px}.legend [class^=s-] i{background:var(--tone)}
+
+/* Beloning en beweging */
+.digit{position:relative;display:inline-block;overflow:visible}.digit i{display:block;font-style:normal}.digit i+i{position:absolute;left:0}.digit .below{top:100%}.digit .above{bottom:100%}
+[data-roll]:has(.digit){display:inline-block;overflow:hidden;vertical-align:bottom}.kpis [data-roll]:has(.digit),.lvl[data-roll]:has(.digit){display:block}
+.sparks{position:fixed;z-index:30;pointer-events:none}.sparks i{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--tone)}
+.full .tick.just i{animation:tickPop .42s var(--spring)}.full .tick.just .icon path{stroke-dasharray:24;animation:tickDraw .28s .06s ease-out both}@keyframes tickPop{0%{transform:scale(.7)}45%{transform:scale(1.22)}}@keyframes tickDraw{from{stroke-dashoffset:24}}
+.task b{background:linear-gradient(currentColor,currentColor) 0 55%/0 1px no-repeat;transition:background-size .3s var(--ease),color .2s}.task.isDone .taskMain b{background-size:100% 1px;display:inline}
+#toast{translate:0 18px;transition:opacity .2s,translate .42s var(--spring)}#toast.show{translate:0 0}
+#toast.gainToast{gap:12px;padding:9px 16px 9px 10px;border-radius:999px;min-width:min(330px,90vw)}.gainToast>span:nth-child(2){flex:1}.gainToast b{display:block;font-size:15px;line-height:1.3}.gainToast sub{color:var(--text-2);white-space:nowrap}
+.gain{position:relative;display:grid;place-items:center;flex:none;width:42px;height:42px}.gain svg{position:absolute;inset:0;transform:rotate(-90deg)}.gain circle{fill:none;stroke:rgb(var(--ink)/.14);stroke-width:4}.gain circle+circle{stroke:var(--tone);stroke-linecap:round}.gain b{font-family:var(--mono);font-size:13px}
+.navGlide{position:absolute;inset:0;border-radius:28px;background:rgb(var(--ink)/.07);z-index:-1}.nav{position:relative}.nav:has(.navGlide){background:none!important;isolation:isolate}
+.full .arrive .meter i{animation:grow .7s var(--spring) both;transform-origin:0 50%}@keyframes grow{from{transform:scaleX(0)}}
+.full .arrive .bars7 i b{animation:growUp .55s var(--spring) both;transform-origin:50% 100%}@keyframes growUp{from{transform:scaleY(0)}}.full .arrive .bars7 button:nth-child(n+3) b{animation-delay:.05s}.full .arrive .bars7 button:nth-child(n+5) b{animation-delay:.1s}
+
+/* Nieuw level */
+#unlock.level{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;padding:24px 24px calc(28px + env(safe-area-inset-bottom));background:var(--sky);display:none}#unlock.level[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+#unlock.level .levelGlobe{position:relative;width:min(56vw,34dvh,300px);aspect-ratio:1;margin:30px 0 56px}#unlock.level .late small{display:block;font-size:15px;color:var(--text-2);margin:0}#unlock.level .levelNo{display:block;font:600 104px/1 Geist,sans-serif;letter-spacing:-.06em;margin:4px 0 10px}
+#unlock.level p{margin:0 0 26px}#unlock.level .primary{width:min(100%,360px)}
+.full #unlock.level[open] .levelGlobe{animation:land 1s var(--spring) both}@keyframes land{from{opacity:0;transform:scale(.35)}}.full #unlock.level[open] .late{animation:rise .5s var(--spring) .35s both}
+:root{--sky:radial-gradient(90% 130% at 78% 8%,#17334A,transparent 62%),radial-gradient(70% 110% at 8% 100%,#1B1B3A,transparent 66%),#0B0E15;--moon:#10141C}
+html[data-theme=light]{--sky:radial-gradient(90% 130% at 78% 8%,#BFE0F4,transparent 62%),radial-gradient(70% 110% at 8% 100%,#E4DDF7,transparent 66%),#EEF4FA;--moon:#FFFFFF}
+html[data-theme=light] .moon.done{color:#fff}
+
+/* Bladen schuiven ook weer weg */
+@supports (transition-behavior:allow-discrete){
+ .full #modal{transition:display .32s allow-discrete,overlay .32s allow-discrete,opacity .2s ease-in}.full #modal:not([open]){opacity:0;pointer-events:none}
+ .full #modal::backdrop{transition:display .32s allow-discrete,overlay .32s allow-discrete,opacity .3s;opacity:0}.full #modal[open]::backdrop{opacity:1}@starting-style{.full #modal[open]::backdrop{opacity:0}}
+}
+@media(max-width:899px),(max-width:1000px) and (max-height:500px){
+ .full #modal{position:fixed;inset:auto 0 0;z-index:20;transition:display .32s allow-discrete,overlay .32s allow-discrete,transform .32s cubic-bezier(.32,.72,0,1)}.full #modal:not([open]){opacity:1;transform:translateY(100%)}
+}
+@media(max-width:899px){
+ .sky{--planet:232px;--rx:162px;--ry:162px;display:block;min-height:282px;margin:-14px -16px 14px;padding:26px 16px 0;border:0;border-radius:0;background:none;overflow:visible}
+ .sky:before{content:"";position:absolute;inset:calc(-110px - env(safe-area-inset-top)) 0 -10px;z-index:-2;background:var(--sky);-webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)}
+ .sky>.stars{inset:-90px 0 40px;height:calc(100% + 50px);z-index:-1}html:has(.sky){overflow-x:hidden}
+ .orbit{position:absolute;right:-58px;top:6px;transform:none}.orbit .globe{transform:none}.moon{--a:var(--near);rotate:none}.moon.far{display:none}.sky .kpis{display:none}
+ .skyText{padding-top:8px;min-height:176px}.skyText .lvl{font-size:76px}.skyXp{display:block;position:absolute;left:16px;right:16px;bottom:6px}main>header{position:relative;z-index:2}
+ .atlas .chips{display:none}
+}
+@media(min-width:600px) and (max-width:899px){.sky{--planet:250px;--rx:178px;--ry:178px;min-height:300px}.orbit{right:40px}}
+@media(max-width:1000px) and (max-height:500px) and (orientation:landscape){.sky{--planet:132px;--rx:190px;--ry:60px;display:grid;grid-template-columns:150px 1fr;min-height:160px;margin:0 0 14px;padding:12px 18px;border-radius:18px;background:var(--sky);border:1px solid var(--hero-line);overflow:hidden}.sky:before{display:none}.sky>.stars{inset:0;height:100%}.orbit{position:relative;right:auto;top:auto;transform:rotate(-9deg)}.moon{--a:var(--wide)}.moon.far{display:flex}.skyText{min-height:0;padding:0}.skyText .lvl{font-size:52px}.skyXp{display:none}}
+.rankLine i{display:block;font-style:normal;font-weight:400;font-size:13px;color:var(--text-2)}.notice{position:relative;z-index:2}
+@media(min-width:900px) and (min-height:501px){.sky{--planet:158px;--rx:220px;--ry:70px;min-height:214px;padding:16px 24px 18px}.skyText .lvl{font-size:60px}}

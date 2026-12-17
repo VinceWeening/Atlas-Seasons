@@ -130,11 +130,12 @@ function heading(){
 function render(fetchPage=true){
   if(!state)return;
   if(page!=='planner')placeStop();
-  const focus=document.activeElement?.dataset?.act;
+  const focus=document.activeElement?.dataset?.act,was=snapshot();
   const note=demo?'Demo met fictieve gegevens. Wijzigingen verdwijnen als je de demo opnieuw start.':localMode?'Lokaal · gegevens op deze pc · Atlas '+esc(state.daily.version):'';
   root.innerHTML=sidebar()+'<main>'+(note?'<div class="notice">'+note+'</div>':'')+heading()+
     ({home:homePage,chart:statsPage,quest:questPage,user:profilePage,gear:prefsPage,link:connections,house:housePage,agendas:agendaPage,planner:plannerPage,season:seasonPage,week:weekPage,recap:recapPage,skills:skillsPage,medals:medalsPage}[page])()+'</main>';
   if(focus)[...root.querySelectorAll('[data-act]')].find(el=>el.dataset.act===focus)?.focus({preventScroll:true});
+  settle(was);
   if(page==='house')inventoryLoad();
   if(page==='agendas')agendaLoad();
   if(page==='planner')plannerLoad();
@@ -244,9 +245,9 @@ async function goDay(d){
 }
 const inGoogle=()=>state.planning?.enabled&&!state.planning.error?' en komt in Google Agenda':'';
 async function choice(id,act,reason=''){
-  const before=state.game.level,r=await api('/v1/checkin',{date:state.daily.day,routine:id,action:act,reason});
+  const {level,into,need}=state.game,r=await api('/v1/checkin',{date:state.daily.day,routine:id,action:act,reason});
   modal.close();await load();
-  if(act==='done')toast(state.game.level>before?'Level '+state.game.level+' bereikt · +'+r.xp+' XP':'Voltooid · +'+r.xp+' XP','undo:'+id,'Ongedaan maken');
+  if(act==='done')reward(r.xp,routine(id)?.skill??'',{level,into,need},'undo:'+id);
   else toast({undo:'Weer open',accept:'Staat op je planning'+inGoogle(),defer:'Uitgesteld',skip:'Overgeslagen'}[act]);
 }
 function error(e){
@@ -255,8 +256,8 @@ function error(e){
 }
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;
-  ev.preventDefault();b.disabled=true;
-  try{await action(b.dataset.act);}catch(e){error(e);}finally{b.disabled=false;}
+  ev.preventDefault();const back=tickNow(b);b.disabled=true;
+  try{await action(b.dataset.act);}catch(e){back?.();error(e);}finally{b.disabled=false;}
 });
 document.addEventListener('submit',async ev=>{
   ev.preventDefault();const f=ev.target,fd=new FormData(f),obj=Object.fromEntries(fd);
@@ -296,7 +297,8 @@ document.addEventListener('submit',async ev=>{
   }catch(e){error(e instanceof SyntaxError?Error('Controleer de sensoren-JSON.'):e);}
   finally{if(submit)submit.disabled=false;}
 });
-modal.addEventListener('close',()=>{if(!modal.open){modal.replaceChildren();celebrate();}});
+// Het blad schuift eerst weg en wordt daarna pas leeggemaakt.
+modal.addEventListener('close',()=>{setTimeout(()=>{if(!modal.open)modal.replaceChildren();},motion()==='full'?340:0);globe.mount();if(!modal.open)celebrate();});
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close();});
 // Een melding opent de pagina waar hij over gaat.
 const linked=()=>{const to=location.hash.slice(1);return Object.hasOwn(pages,to)&&!['house','agendas'].includes(to)?to:null;};

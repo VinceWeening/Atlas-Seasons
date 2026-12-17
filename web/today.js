@@ -67,8 +67,8 @@ function advice(p){
   const rest=resting(d.day);
   if(rest){out.push(rest.title.startsWith('Ziek')?'Je bent ziek. Rust gaat voor, dus Atlas plant niets meer.':'Je doet het rustig aan. Atlas plant de rest van de dag niets meer.');return out.join(' ');}
   const long=freeSlots().filter(([a,b])=>b-a>=60).sort((a,b)=>(b[1]-b[0])-(a[1]-a[0]))[0];
-  if(p?.slot)out.push('Je bent vrij van '+hm(p.slot[0])+' tot '+hm(p.slot[1])+'. Dat past voor '+lowerFirst(p.r.label)+(p.r.travel?', ook met de reistijd.':'.'));
-  else if(p)out.push('Een goede volgende stap: '+lowerFirst(p.r.label)+'.');
+  if(p?.slot)out.push('Je bent vrij van '+hm(p.slot[0])+' tot '+hm(p.slot[1])+(p.r.travel?', ook met de reistijd erbij.':'.'));
+  else if(p)out.push('Dit is een goede volgende stap.');
   else if(d.accepted.length)out.push(d.accepted.length===1?'Er staat één challenge op je planning.':'Er staan '+d.accepted.length+' challenges op je planning.');
   else if(done.length)out.push('Je ligt op schema voor deze week. Meer hoeft niet.');
   else out.push('Er zijn geen open suggesties. Neem gerust tijd voor jezelf.');
@@ -107,16 +107,17 @@ function taskRow(r){
   const note=ok?(now.via?'<span class="good">Geverifieerd · '+esc(now.via)+'</span>':'<span class="good">Voltooid</span>'):
     a==='accept'?'Gepland'+(now.at?' om '+now.at.replace(':','.'):'')+(now.note?' · '+esc(now.note):''):a==='defer'?'Uitgesteld':a==='skip'?'Overgeslagen':
     r.proof?.value!=null&&r.verify.min>1?num(r.proof.value)+' van '+num(r.verify.min)+' '+u:r.cadence==='week'?weekCount(r):duration(r.minutes);
-  return '<div class="task '+(ok?'isDone':'')+'">'+btn('done:'+r.id,'<i>'+icon('check')+'</i>','tick',(ok?'Heropen ':'Voltooi ')+r.label,pressed(ok)+(d.day>state.now?' disabled':''))+
+  return '<div class="task '+(ok?'isDone':'')+'" data-flip="task-'+esc(r.id)+'">'+btn('done:'+r.id,'<i>'+icon('check')+'</i>','tick',(ok?'Heropen ':'Voltooi ')+r.label,pressed(ok)+(d.day>state.now?' disabled':''))+
     btn('task:'+r.id,'<span><b>'+esc(r.label)+'</b><sub class="'+skillClass(r.skill)+'"><i class="dot"></i>'+esc(r.skill)+' · '+note+'</sub></span><span class="xp">+'+r.xp+'</span>','taskMain')+'</div>';
 }
+const taskAction=id=>state.daily.current.find(x=>x.routine===id&&x.action!=='undo')?.action;
+const taskRows=()=>state.daily.week.routines.filter(r=>r.cadence==='day'||state.daily.suggestions.includes(r.id)||taskAction(r.id));
 function taskList(){
-  const d=state.daily,action=id=>d.current.find(x=>x.routine===id&&x.action!=='undo')?.action;
-  const rows=d.week.routines.filter(r=>r.cadence==='day'||d.suggestions.includes(r.id)||action(r.id));
+  const d=state.daily,action=taskAction,rows=taskRows();
   const order=r=>({done:3,skip:2,defer:2,accept:0}[action(r.id)]??1);
   rows.sort((a,b)=>order(a)-order(b));
   const done=d.current.filter(x=>x.action==='done'),rest=d.week.routines.length-rows.length;
-  return '<section class="panel tasks"><h3><span>Challenges <small class="mono">'+done.length+'/'+rows.length+'</small></span><small class="mono">'+num(done.reduce((n,x)=>n+x.xp,0))+' XP</small></h3>'+
+  return '<section class="panel tasks"><h3><span>Challenges <small class="mono" data-roll="tasks">'+done.length+'/'+rows.length+'</small></span><small class="mono"><span data-roll="dayxp">'+num(done.reduce((n,x)=>n+x.xp,0))+'</span> XP</small></h3>'+
     (rows.map(taskRow).join('')||'<p>Geen challenges voor deze dag.</p>')+
     btn('page:quest',rest>0?'Nog '+rest+' andere deze week':'Alle challenges','ghost')+'</section>';
 }
@@ -150,7 +151,7 @@ function dayPanel(){
   const now=isToday()?minuteOf(Date.now()):null,free=freeSlots().reduce((n,[a,b])=>n+b-a,0);
   // 's Nachts begint de dag niet bij nu, anders krijg je uren leegte boven je eerste afspraak.
   const start=Math.min(8,now==null||now<360?8:Math.floor(now/60),...rows.map(r=>Math.floor(r.from/60))),stop=Math.max(22,now==null?0:Math.ceil((now+1)/60),...rows.map(r=>Math.ceil(r.to/60)));
-  const size=innerWidth<1240?46:Math.max(34,Math.min(72,Math.floor((innerHeight-(demo||localMode?368:336)-(whole.length?52:0))/(stop-start))));
+  const size=innerWidth<1240?46:Math.max(34,Math.min(72,Math.floor((innerHeight-(demo||localMode?526:494)-(whole.length?52:0))/(stop-start))));
   const y=m=>Math.round((m-start*60)*size/60),time=r=>hm(r.from)+'–'+(r.to===1440?'24.00':hm(r.to));
   const past=r=>d<state.now||(now!=null&&r.to<=now);
   const block=r=>{
@@ -182,11 +183,6 @@ async function dayLoad(){
   }catch(e){if(state&&page==='home'&&dayFailed!==e.message){dayFailed=e.message;render(false);}}
 }
 
-function playerBar(){
-  const g=state.game,d=state.daily,w=d.week.routines,count=w.reduce((n,r)=>n+Math.min(r.count,r.target),0),target=w.reduce((n,r)=>n+r.target,0);
-  return btn('page:user','<div class="who">'+ring(g.into/g.need,initials())+'<div><b>'+esc(display())+'</b><sub>'+(g.title?esc(g.title)+' · ':'')+'lifetime '+g.lifetime.level+'</sub></div></div><div class="xpbar"><div><span>Level '+g.level+' · '+esc(g.rank)+'</span><span class="mono"><b>'+num(g.into)+'</b> / '+num(g.need)+' XP</span></div>'+meter(g.into,g.need,'XP naar level '+(g.level+1))+'</div>'+
-    '<div class="kpis"><span>Vandaag<b>'+d.current.filter(x=>x.action==='done').length+'</b></span><span>Week<b>'+count+'/'+target+'</b></span><span>Reeks<b>'+g.streak+' d</b></span><span>Achievements<b>'+g.won+'/'+g.total+'</b></span></div>','panel playerBar','Profiel openen');
-}
 function healthPanel(){
   const d=state.daily,c=d.context;
   const rows=[['battery','Body Battery',c.bodyBattery,'/ 100'],['moon','Slaap',c.sleepMinutes,''],['steps','Stappen',c.steps,'/ 10.000'],['calendar','Agenda',c.busyMinutes!=null?duration(c.busyMinutes):null,'']];
@@ -216,7 +212,7 @@ function prizePanel(){
   return '<section class="panel prizes"><h3>Laatst behaald'+btn('page:medals',g.won+' van '+g.total,'ghost')+'</h3>'+g.latest.map(a=>btn('medal:'+a.id,badge(a)+'<span><b>'+esc(a.name)+'</b><sub>'+shortDate(a.day)+'</sub></span><small class="rar r-'+a.rarity+'">'+rarities[a.rarity]+'</small>','prize')).join('')+'</section>';
 }
 function homePage(){
-  return playerBar()+'<div class="home"><div class="stack c1">'+dayPanel()+'</div><div class="stack c2">'+atlasCard()+weekNotes()+taskList()+goalsPanel()+'</div><div class="stack c3">'+healthPanel()+weekPanel()+ledCard()+prizePanel()+'</div></div>';
+  return skyHero()+'<div class="home"><div class="stack c1">'+dayPanel()+'</div><div class="stack c2">'+atlasCard()+weekNotes()+taskList()+goalsPanel()+'</div><div class="stack c3">'+healthPanel()+weekPanel()+ledCard()+prizePanel()+'</div></div>';
 }
 
 Object.assign(handlers,{
