@@ -335,3 +335,27 @@ test('bijna binnen toont alleen open achievements boven 60 procent',()=>{
   assert.ok(Array.isArray(g.rest));
   db.close();
 });
+
+test('achievementreeksen: werk en festivals tellen op naam, over jaren heen',t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2028-06-03T12:00:00')});
+  const db=fresh(),today='2028-06-03';
+  const make=label=>db.quests.save({...walk,label,skill:'Social',metric:undefined,min:undefined},'2026-12-10').id;
+  const shift=make('Dienst bij de bijbaan'),homework=make('Huiswerk maken'),party=make('Festival');
+  for(const d of ['2026-12-20','2027-03-01'])db.record({date:d,routine:shift,action:'done'});
+  db.record({date:'2027-04-01',routine:homework,action:'done'});
+  for(const d of ['2027-07-10','2027-07-11','2027-07-12','2028-06-01'])db.record({date:d,routine:party,action:'done'});
+  db.settle(today);
+  const get=id=>medal(db,id,today);
+  // Huiswerk telt niet als werk.
+  assert.equal(get('work-1').value,1);assert.ok(get('work-1').day);
+  assert.equal(get('work-10').value,2);assert.equal(get('work-10').day,null);
+  assert.deepEqual([get('work-10').tier,get('work-10').tiers,get('work-10').series],[2,10,'work']);
+  assert.equal(get('workyears-2').day,today);
+  // Drie dagen op rij is een driedaagse, en twee jaren met een festival.
+  assert.ok(get('fest-3').day);assert.equal(get('festrun-3').value,3);assert.ok(get('festrun-3').day);
+  assert.equal(get('festyears-2').value,2);assert.equal(get('festyear-3').value,3);
+  // Elke trede is zeldzamer dan de vorige.
+  const order=['common','uncommon','rare','epic','legendary','mythic'],fest=db.medals.overview(today).filter(a=>a.series==='fest');
+  assert.ok(fest.every((a,i)=>!i||order.indexOf(a.rarity)>=order.indexOf(fest[i-1].rarity)));
+  assert.equal(order.indexOf(fest.at(-1).rarity),5);
+});

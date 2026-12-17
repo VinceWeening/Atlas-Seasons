@@ -24,7 +24,7 @@ function skillsPage(){
 function medalInfo(a){
   const won=Boolean(a.day),share=won||a.need==null?'':a.expired?'':meter(a.value,a.need,a.name)+'<sub class="mono">'+num(a.value)+' van '+num(a.need)+'</sub>';
   return '<div class="medalDetail r-'+a.rarity+'">'+badge(a)+'<h2>'+esc(a.name)+'</h2><small class="rar">'+rarities[a.rarity]+'</small><p>'+esc(a.text)+'</p>'+share+
-    line('Categorie',a.category)+line('Beloning','+'+num(a.xp)+' XP')+line('Status',won?'Behaald op '+shortDate(a.day):a.expired?'Niet meer te halen':a.until?'Te halen tot en met '+shortDate(a.until):'Nog te behalen')+'</div>';
+    (a.series?line('Reeks','Trede '+a.tier+' van '+a.tiers):'')+line('Categorie',a.category)+line('Beloning','+'+num(a.xp)+' XP')+line('Status',won?'Behaald op '+shortDate(a.day):a.expired?'Niet meer te halen':a.until?'Te halen tot en met '+shortDate(a.until):'Nog te behalen')+'</div>';
 }
 // Wat bijna binnen is trekt het hardst. Daarom staan die bovenaan.
 function nearly(items){
@@ -35,13 +35,15 @@ function medalsPage(){
   const items=pageData.medals?.items;if(!items)return waiting;
   const won=items.filter(a=>a.day),categories=[...new Set(items.map(a=>a.category))];
   const filters=[['','Alles'],['won','Behaald'],['open','Open'],...categories.map(c=>[c,c])];
-  const rows=items.filter(a=>!medalFilter||(medalFilter==='won'?a.day:medalFilter==='open'?!a.day:a.category===medalFilter))
+  // Van een reeks zie je wat je al hebt en alleen de eerstvolgende trede. Zo blijft het overzicht rustig.
+  const next=new Map();for(const a of items)if(a.series&&!a.day&&!(next.get(a.series)?.tier<a.tier))next.set(a.series,a);
+  const rows=items.filter(a=>!a.series||a.day||next.get(a.series)===a).filter(a=>!medalFilter||(medalFilter==='won'?a.day:medalFilter==='open'?!a.day:a.category===medalFilter))
     .sort((a,b)=>Boolean(b.day)-Boolean(a.day)||(b.day??'').localeCompare(a.day??'')||rarityOrder.indexOf(a.rarity)-rarityOrder.indexOf(b.rarity)||(b.value/b.need||0)-(a.value/a.need||0));
   const now=items.find(a=>a.id===medalPick)??rows[0]??items[0];
   const count=r=>won.filter(a=>a.rarity===r).length;
   return '<section class="panel"><div class="share" aria-hidden="true">'+rarityOrder.map(r=>count(r)?'<i class="r-'+r+'" style="flex:'+count(r)+'"></i>':'').join('')+'<span style="flex:'+(items.length-won.length)+'"></span></div><div class="legend">'+rarityOrder.map(r=>'<span class="r-'+r+'"><i></i>'+rarities[r]+'<b>'+count(r)+'/'+items.filter(a=>a.rarity===r).length+'</b></span>').join('')+'</div></section>'+
     nearly(items)+'<div class="chips filters gap">'+filters.map(([v,t])=>btn('medal-filter:'+v,esc(t),'chip','',pressed(v===medalFilter))).join('')+'</div>'+
-    '<div class="grid"><section class="panel"><div class="medals">'+rows.map(a=>btn('medal:'+a.id,badge(a)+'<b>'+esc(a.name)+'</b><small class="rar">'+rarities[a.rarity]+'</small>'+(a.day||a.need==null||a.expired?'':meter(a.value,a.need,a.name)),'r-'+a.rarity+(a.day?'':' locked'),'',pressed(a===now))).join('')+'</div></section><section class="panel sticky wideOnly">'+medalInfo(now)+'</section></div>';
+    '<div class="grid"><section class="panel"><div class="medals">'+rows.map(a=>btn('medal:'+a.id,badge(a)+'<b>'+esc(a.name)+'</b><small class="rar">'+rarities[a.rarity]+(a.series?' · '+a.tier+'/'+a.tiers:'')+'</small>'+(a.day||a.need==null||a.expired?'':meter(a.value,a.need,a.name)),'r-'+a.rarity+(a.day?'':' locked'),'',pressed(a===now))).join('')+'</div></section><section class="panel sticky wideOnly">'+medalInfo(now)+'</section></div>';
 }
 
 function heatmap(days,year){
