@@ -78,7 +78,7 @@ function reward(xp,skill,before,undo){
   const g=state.game,t=$('#toast'),todo=taskRows(),left=todo.filter(r=>!isDone(r.id)).length,all=isToday()&&todo.length>1&&!left;
   const same=before.level===g.level,from=same?before.into/before.need:0,len=100;
   t.innerHTML='<span class="gain '+skillClass(skill)+'"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17" pathLength="100" stroke-dasharray="'+len*Math.min(1,g.into/g.need)+' 100"/></svg><b>'+g.level+'</b></span>'+
-    '<span><b>+'+num(xp)+' XP</b><sub>'+(all?'Alles van vandaag is af':esc(skill)+(isToday()&&left?' · nog '+left+' vandaag':''))+'</sub></span>'+btn(undo,'Ongedaan maken');
+    '<span><b>+'+num(xp)+' XP</b><sub>'+(all?'Alles van vandaag is af':esc(skill)+(isToday()&&left?' · nog '+left+' vandaag':''))+'</sub></span>'+btn(undo,'Ongedaan','','Ongedaan maken');
   t.className='show gainToast'+(all?' all':'');
   if(lively())t.querySelector('circle+circle').animate([{strokeDasharray:len*from+' 100'},{strokeDasharray:len*Math.min(1,g.into/g.need)+' 100'}],{duration:900,delay:160,easing:glide,fill:'backwards'});
   if(all)setTimeout(()=>globe.push(2.4),200);
@@ -99,11 +99,14 @@ function levelCheck(){
 function levelShow(from){
   const g=state.game,before=ranks.findLast(([,n])=>from>=n)[0],up=before!==g.rank;
   revealed=[];reveal.className='level';reveal.style.setProperty('--rar',rankTone[g.rank]??'#83D4FF');
-  reveal.innerHTML=stars(state.year.completed)+'<div class="levelGlobe">'+globeSlot('big')+'</div><div class="late"><small>'+(up?'Nieuwe rang':'Nieuw level')+'</small><b class="levelNo">'+from+'</b><h2>'+(up?esc(g.rank):'Level '+g.level)+'</h2><p>'+
+  const high=up?'<small>Nieuwe rang op level</small>':'';
+  reveal.innerHTML=stars(state.year.completed)+'<div class="levelGlobe">'+globeSlot('big')+'</div><div class="late">'+high+'<b class="levelNo">'+from+'</b><h2>'+(up?esc(g.rank):'Nieuw level')+'</h2><p>'+
     (up&&g.level>=10&&from<10?'Je planeet heeft nu een ring. De kleur groeit mee met je rang.':g.nextRank?'Nog '+(g.nextRank.from-g.level)+(g.nextRank.from-g.level===1?' level':' levels')+' tot '+esc(g.nextRank.name)+'.':'Je hebt de hoogste rang.')+'</p></div>'+btn('reveal-close','Verder','primary');
   reveal.showModal();globe.mount(false);globe.push(4.5);buzz('level');
   const no=reveal.querySelector('.levelNo');
   if(!lively()){no.textContent=g.level;return;}
   setTimeout(()=>{if(!no.isConnected)return;no.textContent=g.level;roll(no,String(from),String(g.level));const r=no.getBoundingClientRect();spark(r.left+r.width/2,r.top+r.height/2,rankTone[g.rank]??'#83D4FF',22,130);},720);
 }
+// Na een vinkje krijg je eerst je XP te zien en daarna pas een prestatie of level.
+let hold=0;
 const ranks=[['Brons',1],['Zilver',10],['Goud',20],['Platina',28],['Diamant',36],['Crystal',45],['Legendary',55],['Mythic',70]];

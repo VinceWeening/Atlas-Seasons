@@ -9,14 +9,14 @@ function radar(items){
   const shape=f=>items.map((s,i)=>at(i,f(s)).join(',')).join(' ');
   return '<svg class="radar" viewBox="-16 0 352 256" role="img" aria-label="Skills vergeleken. '+items.map(s=>s.name+' level '+s.level).join(', ')+'">'+[.25,.5,.75,1].map(f=>'<polygon points="'+shape(()=>92*f)+'" fill="none" stroke="var(--line)"/>').join('')+
     '<polygon points="'+shape(s=>92*Math.max(.04,(s.level-1+s.into/s.need)/top))+'" fill="var(--accent)" fill-opacity=".16" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/>'+
-    items.map((s,i)=>{const [x,y]=at(i,108);return '<text x="'+x+'" y="'+(Number(y)+4)+'" text-anchor="'+(Math.abs(x-160)<12?'middle':x>160?'start':'end')+'">'+esc(s.name)+'</text>';}).join('')+'</svg>';
+    items.map((s,i)=>{const [x,y]=at(i,92*Math.max(.04,(s.level-1+s.into/s.need)/top));return s.xp?'<circle class="'+skillClass(s.name)+'" cx="'+x+'" cy="'+y+'" r="4.5"/>':'';}).join('')+items.map((s,i)=>{const [x,y]=at(i,108);return '<text x="'+x+'" y="'+(Number(y)+4)+'" text-anchor="'+(Math.abs(x-160)<12?'middle':x>160?'start':'end')+'">'+esc(s.name)+'</text>';}).join('')+'</svg>';
 }
 function skillsPage(){
   const items=pageData.skills?.items;if(!items)return waiting;
   const order=[...items].sort((a,b)=>b.xp-a.xp),s=items.find(x=>x.name===skillPick)??order[0];
   const quests=state.daily.week.routines.filter(r=>r.skill===s.name),goals=state.goals.filter(g=>g.skill===s.name),top=Math.max(1,...s.weeks);
   const detail='<section class="panel '+skillClass(s.name)+'"><div class="skillHead">'+tile(s.name)+'<div><h2>'+esc(s.name)+'</h2><sub>'+esc(s.about)+(s.title?' · titel '+esc(s.title):'')+'</sub>'+meter(s.into,s.need,'XP naar het volgende level')+'<sub class="mono">'+num(s.into)+' / '+num(s.need)+' XP naar level '+(s.level+1)+'</sub></div><div><div class="spark8" role="img" aria-label="XP per week, laatste acht weken">'+s.weeks.map(v=>'<i style="height:'+Math.max(5,100*v/top)+'%" title="'+num(v)+' XP"></i>').join('')+'</div><sub>XP per week, 8 weken</sub></div></div>'+
-    '<div class="trio"><div><b>'+s.level+'</b>Level</div><div><b>'+num(s.xp)+'</b>Totaal XP</div><div><b>+'+num(s.season)+'</b>Dit seizoen</div></div></section>'+
+    '<div class="trio"><div><b>'+s.level+'</b>Level</div><div><b>'+num(s.xp)+'</b>Totaal XP</div><div><b>+'+num(s.season)+'</b>Dit jaar</div></div></section>'+
     '<section class="panel"><h3>Draagt bij aan '+esc(s.name)+btn('quest-edit:new',icon('plus')+'Challenge','ghost')+'</h3>'+(quests.map(r=>btn('task:'+r.id,'<span>'+esc(r.label)+'<sub>'+r.count+' van '+r.target+' deze week</sub></span><span class="xp">+'+r.xp+' XP</span>','haRow')).join('')||'<p>Nog geen challenge voor deze skill.</p>')+goals.map(goalRow).join('')+'</section>';
   return '<div class="grid flip skillPage"><section class="panel skillList"><h3>Alle skills<small>'+items.filter(x=>x.xp).length+' van '+items.length+' gestart</small></h3>'+radar(items)+order.map(x=>btn('skill:'+x.name,'<i class="tile">'+icon(skillIcons[x.name]||'spark')+'</i><b>'+esc(x.name)+'</b><span class="mono">lv '+x.level+'</span>'+meter(x.into,x.need,x.name),'skillRow '+skillClass(x.name),'',pressed(x===s))).join('')+'</section><div class="stack" id="skillDetail">'+detail+'</div></div>';
 }
@@ -25,6 +25,11 @@ function medalInfo(a){
   const won=Boolean(a.day),share=won||a.need==null?'':a.expired?'':meter(a.value,a.need,a.name)+'<sub class="mono">'+num(a.value)+' van '+num(a.need)+'</sub>';
   return '<div class="medalDetail r-'+a.rarity+'">'+badge(a)+'<h2>'+esc(a.name)+'</h2><small class="rar">'+rarities[a.rarity]+'</small><p>'+esc(a.text)+'</p>'+share+
     line('Categorie',a.category)+line('Beloning','+'+num(a.xp)+' XP')+line('Status',won?'Behaald op '+shortDate(a.day):a.expired?'Niet meer te halen':a.until?'Te halen tot en met '+shortDate(a.until):'Nog te behalen')+'</div>';
+}
+// Wat bijna binnen is trekt het hardst. Daarom staan die bovenaan.
+function nearly(items){
+  const rows=items.filter(a=>!a.day&&!a.expired&&a.need&&a.value/a.need>=.5&&a.value<a.need).sort((a,b)=>b.value/b.need-a.value/a.need).slice(0,3);
+  return rows.length?'<section class="panel gap"><h3>Bijna binnen</h3><div class="nearly">'+rows.map(a=>btn('medal:'+a.id,badge(a)+'<span><b>'+esc(a.name)+'</b><sub>Nog '+num(a.need-a.value)+' van '+num(a.need)+'</sub>'+meter(a.value,a.need,a.name)+'</span>','r-'+a.rarity)).join('')+'</div></section>':'';
 }
 function medalsPage(){
   const items=pageData.medals?.items;if(!items)return waiting;
@@ -35,7 +40,7 @@ function medalsPage(){
   const now=items.find(a=>a.id===medalPick)??rows[0]??items[0];
   const count=r=>won.filter(a=>a.rarity===r).length;
   return '<section class="panel"><div class="share" aria-hidden="true">'+rarityOrder.map(r=>count(r)?'<i class="r-'+r+'" style="flex:'+count(r)+'"></i>':'').join('')+'<span style="flex:'+(items.length-won.length)+'"></span></div><div class="legend">'+rarityOrder.map(r=>'<span class="r-'+r+'"><i></i>'+rarities[r]+'<b>'+count(r)+'/'+items.filter(a=>a.rarity===r).length+'</b></span>').join('')+'</div></section>'+
-    '<div class="chips filters gap">'+filters.map(([v,t])=>btn('medal-filter:'+v,esc(t),'chip','',pressed(v===medalFilter))).join('')+'</div>'+
+    nearly(items)+'<div class="chips filters gap">'+filters.map(([v,t])=>btn('medal-filter:'+v,esc(t),'chip','',pressed(v===medalFilter))).join('')+'</div>'+
     '<div class="grid"><section class="panel"><div class="medals">'+rows.map(a=>btn('medal:'+a.id,badge(a)+'<b>'+esc(a.name)+'</b><small class="rar">'+rarities[a.rarity]+'</small>'+(a.day||a.need==null||a.expired?'':meter(a.value,a.need,a.name)),'r-'+a.rarity+(a.day?'':' locked'),'',pressed(a===now))).join('')+'</div></section><section class="panel sticky wideOnly">'+medalInfo(now)+'</section></div>';
 }
 
@@ -72,7 +77,7 @@ function amount(field,x){
 function statsPage(){
   const y=state.year,days=pageData.chart?.days;
   const skills=Object.entries(y.bySkill).sort((a,b)=>b[1].xp-a[1].xp),top=Math.max(1,...skills.map(([,x])=>x.xp));
-  return '<div class="numbers">'+[['XP dit seizoen',y.xp],['Actieve dagen',y.activeDays],['Challenges voltooid',y.completed],['Langste reeks',y.longestActiveRun.days]].map(([k,v])=>'<div>'+num(v)+'<sub>'+k+'</sub></div>').join('')+'</div><div class="stack">'+
+  return '<div class="numbers">'+[['XP dit jaar',y.xp],['Actieve dagen',y.activeDays],['Challenges voltooid',y.completed],['Langste reeks',y.longestActiveRun.days]].map(([k,v])=>'<div>'+num(v)+'<sub>'+k+'</sub></div>').join('')+'</div><div class="stack">'+
     (days?heatmap(days,y.year):waiting)+'<div class="grid even">'+weekChart()+'<section class="panel"><h3>XP per skill</h3>'+(skills.map(([k,x])=>'<div class="split '+skillClass(k)+'"><span>'+esc(k)+'</span><b class="mono">'+num(x.xp)+'</b>'+meter(x.xp,top,k)+'</div>').join('')||'<p>Nog geen XP in dit seizoen.</p>')+'</section></div></div>'+
     '<div class="columns gap">'+Object.entries(y.collected).map(([k,obj])=>'<section class="panel"><h3>'+esc(names[k]||k)+'</h3>'+Object.entries(obj).map(([field,x])=>line(metricLabel[field]||field.replace(/^sport_/,'').replaceAll('_',' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase()),amount(field,x))).join('')+'</section>').join('')+'</div>';
 }
@@ -81,7 +86,7 @@ function profilePage(){
   const g=state.game,y=state.year;
   const item=(p,k,text)=>btn('page:'+p,'<i class="tile">'+icon(k)+'</i><span>'+pages[p][0]+'<sub>'+text+'</sub></span>'+icon('right'));
   const errors=Object.values(state.status.sources).filter(x=>x.enabled&&x.error).length,active=Object.values(state.status.sources).filter(x=>x.enabled).length;
-  return '<div class="grid"><div class="stack"><section class="panel"><div class="who big">'+ring(g.into/g.need,initials())+'<div><h2>'+esc(display())+'</h2><sub>'+(g.title?esc(g.title)+' · ':'')+esc(g.rank)+'</sub></div></div>'+
+  return '<div class="grid"><div class="stack"><section class="panel profileCard">'+stars(y.completed)+'<div class="profileGlobe">'+globeSlot()+btn('planet','','globeTap','Je planeet bekijken')+'</div><div class="who big"><div><h2>'+esc(display())+'</h2><sub>'+(g.title?esc(g.title)+' · ':'')+esc(g.rank)+'</sub></div></div>'+
     '<div class="xpbar gap"><div><span>Seizoenslevel '+g.level+'</span><span class="mono"><b>'+num(g.into)+'</b> / '+num(g.need)+' XP</span></div>'+meter(g.into,g.need,'Seizoenslevel')+'</div><div class="xpbar gap"><div><span>Lifetime level '+g.lifetime.level+'</span><span class="mono"><b>'+num(g.lifetime.into)+'</b> / '+num(g.lifetime.need)+' XP</span></div>'+meter(g.lifetime.into,g.lifetime.need,'Lifetime level')+'</div>'+
     '<div class="trio"><div><b>'+g.streak+'</b>Dagen op rij</div><div><b>'+num(y.completed)+'</b>Voltooid</div><div><b>'+(g.nextRank?'lv '+g.nextRank.from:'—')+'</b>'+(g.nextRank?esc(g.nextRank.name):'Hoogste rang')+'</div></div></section>'+prizePanel()+'</div>'+
     '<section class="panel"><div class="menuList">'+item('skills','skills','Tien skills met een eigen level')+item('medals','trophy',g.won+' van '+g.total+' verzameld')+item('planner','calendar','Je week in één overzicht')+item('week','week','Modus, doelen en voorstellen')+item('recap','play','Je week, maand en seizoen terugkijken')+item('link','link',active+' actief'+(errors?' · '+errors+' controleren':''))+item('gear','gear','Naam, thema, meldingen en back-ups')+'</div></section></div>';
@@ -119,6 +124,7 @@ function showReveal(list){
   reveal.showModal();
 }
 function celebrate(){
+  if(hold>Date.now()){clearTimeout(celebrate.later);celebrate.later=setTimeout(celebrate,hold-Date.now()+30);return;}
   if(!state||levelCheck())return;
   const fresh=(state?.game.fresh??[]).filter(a=>!shown.has(a.id));
   if(!fresh.length||document.querySelector('dialog[open]')||document.hidden)return;

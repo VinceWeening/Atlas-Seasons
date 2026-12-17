@@ -78,7 +78,8 @@ function login(){
   page='home';inventoryData=null;clearSchedule();modal.close();state=null;config=null;
   for(const k of Object.keys(pageData))delete pageData[k];
   const helpText=localMode?'De code staat in het terminalvenster op deze pc. Druk daar op Enter voor een nieuwe code.':mode==='zima'?'Voer op de ZimaOS-host uit <code>sudo docker exec atlas-seasons node pair.js</code>':'Open een tweede terminal in dezelfde projectmap met dezelfde DATA_DIR en voer <code>node pair.js</code> uit.';
-  root.innerHTML='<main class="login"><div class="signin"><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas</button>'+(tail?btn('tailscale','Open met Tailscale','soft'):'')+'<p class="warning" role="alert"></p><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details></form>'+switcher()+'</div></main>';
+  root.innerHTML='<main class="login">'+stars(120)+'<div class="loginGlobe">'+globeSlot('big')+'</div><div class="signin"><div class="brand">'+logo+'<span>Atlas <em>Seasons</em></span></div><form id="pair"><h1>'+(localMode?'Atlas op deze pc':'Welkom terug')+'</h1><p>'+(localMode?'Gebruik de code uit het lokale Atlas-venster op je pc.':'Voer je eenmalige code in om dit apparaat te koppelen.')+' De code is 10 minuten geldig.</p><label>Verbindingscode<input required autofocus name="code" type="password" autocomplete="one-time-code"></label><button class="primary">Open Atlas</button>'+(tail?btn('tailscale','Open met Tailscale','soft'):'')+'<p class="warning" role="alert"></p><details><summary>Hoe kom ik aan een code?</summary><p>'+helpText+'</p></details></form>'+switcher()+'</div></main>';
+  globe.mount(true);
 }
 async function load(){
   const req=++serial;
@@ -245,7 +246,8 @@ async function goDay(d){
 }
 const inGoogle=()=>state.planning?.enabled&&!state.planning.error?' en komt in Google Agenda':'';
 async function choice(id,act,reason=''){
-  const {level,into,need}=state.game,r=await api('/v1/checkin',{date:state.daily.day,routine:id,action:act,reason});
+  const {level,into,need}=state.game;if(act==='done')hold=Date.now()+1500;
+  const r=await api('/v1/checkin',{date:state.daily.day,routine:id,action:act,reason});
   modal.close();await load();
   if(act==='done')reward(r.xp,routine(id)?.skill??'',{level,into,need},'undo:'+id);
   else toast({undo:'Weer open',accept:'Staat op je planning'+inGoogle(),defer:'Uitgesteld',skip:'Overgeslagen'}[act]);

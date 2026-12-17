@@ -6,8 +6,10 @@ let told=null,step=0,shareable=false;
 function recapPage(){
   const data=pageData.recap;
   if(!data)return waiting;
-  const card=(r,big)=>btn('recap:'+r.kind+'|'+r.key,'<span><b>'+esc(r.name)+'</b><sub>'+shortDate(r.from)+' tot en met '+shortDate(r.to)+(r.closed?'':' · loopt nog')+'</sub></span><span class="mono">'+num(r.xp)+' XP</span>'+icon('play'),'recapCard'+(big?' big':''));
-  const group=(title,list,big)=>list.length?'<section class="panel"><h3>'+title+'</h3>'+list.map(r=>card(r,big)).join('')+'</section>':'';
+  // De oppervlakte van het bolletje is je XP. Een sterke week valt zo meteen op.
+  const ball=(r,list)=>'<span class="ball" aria-hidden="true"><i style="--size:'+Math.max(9,Math.round(38*Math.sqrt(r.xp/Math.max(1,...list.map(x=>x.xp)))))+'px"></i></span>';
+  const card=(r,big,list)=>btn('recap:'+r.kind+'|'+r.key,(big?globeSlot():ball(r,list))+'<span><b>'+esc(r.name)+'</b><sub>'+shortDate(r.from)+' tot en met '+shortDate(r.to)+(r.closed?'':' · loopt nog')+'</sub></span><span class="mono">'+num(r.xp)+' XP</span>'+icon('play'),'recapCard'+(big?' big':''));
+  const group=(title,list,big)=>list.length?'<section class="panel"><h3>'+title+'</h3>'+list.map((r,i)=>card(r,big&&!i,list)).join('')+'</section>':'';
   if(!data.week.length)return '<section class="panel"><h3>Nog niets om op terug te kijken</h3><p>Rond je eerste challenge af. Daarna maakt Atlas elke week een terugblik.</p>'+btn('page:home','Naar Vandaag','soft')+'</section>';
   return '<div class="stack">'+group('Seizoen',data.season,true)+'<div class="grid even">'+group('Per week',data.week)+group('Per maand',data.month)+'</div></div>';
 }

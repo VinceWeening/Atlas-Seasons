@@ -6,7 +6,7 @@ const skillTone={Strength:'#FF7A7A',Endurance:'#FF9F6B',Engineering:'#6FA8FF',Kn
 const globe=(()=>{
   const vert='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   const frag=`precision highp float;
-uniform vec2 res;uniform float spin,seed,sea,lights,ring;uniform vec3 sun,ringTone;uniform vec3 tone[10];uniform float upto[10];
+uniform vec2 res;uniform float dusk,spin,seed,sea,lights,ring;uniform vec3 sun,ringTone;uniform vec3 tone[10];uniform float upto[10];
 float hash(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);
  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
@@ -31,7 +31,7 @@ void main(){
   c=mix(c,vec3(.96,.98,1.),cl*.72);
   float d=dot(n,sun),day=smoothstep(-.16,.62,d);
   float gleam=pow(max(dot(reflect(-sun,n),vec3(0.,0.,1.)),0.),38.)*(1.-land)*(1.-cl)*.55;
-  vec3 lit=c*(.035+1.08*day)+gleam*vec3(.9,.96,1.);
+  vec3 lit=c*(dusk+(1.115-dusk)*day)+gleam*vec3(.9,.96,1.);
   float dots=step(1.-.17*lights,hash(floor(q*46.)+seed))*smoothstep(.35,.6,noise(q*5.+seed));
   lit+=vec3(1.,.80,.46)*dots*land*(1.-cl)*(1.-smoothstep(-.12,.18,d))*.95;
   lit+=vec3(.42,.74,1.)*pow(1.-z,2.6)*(.08+.92*smoothstep(-.35,.6,d))*.6;
@@ -58,7 +58,7 @@ void main(){
       if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){broken=true;return;}
       gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0);gl.bindAttribLocation(prog,0,'p');const p=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
-      at=Object.fromEntries(['res','spin','seed','sea','lights','ring','sun','ringTone','tone','upto'].map(k=>[k,gl.getUniformLocation(prog,k)]));
+      at=Object.fromEntries(['res','dusk','spin','seed','sea','lights','ring','sun','ringTone','tone','upto'].map(k=>[k,gl.getUniformLocation(prog,k)]));
     };
     // Een telefoon kan het tekenvlak opruimen als de app lang op de achtergrond staat.
     cv.addEventListener('webglcontextlost',e=>{e.preventDefault();broken=true;box?.classList.remove('drawn');});
@@ -66,6 +66,8 @@ void main(){
     build();
   }
   function facts(){
+    // Op het inlogscherm is er nog geen speler. Dan zie je een planeet met alle skills.
+    if(!state){const all=Object.keys(skillTone);return {tone:all.flatMap(k=>rgbOf(skillTone[k])),upto:all.map((_,i)=>(i+1)/10),shares:[],seed:3.1,level:18,rank:'Zilver',streak:30};}
     const g=state.game,rows=Object.entries(state.year.bySkill).filter(([k,x])=>skillTone[k]&&x.xp>0).sort((a,b)=>b[1].xp-a[1].xp);
     const sum=rows.reduce((n,[,x])=>n+x.xp,0);let n=0;
     const shares=rows.map(([k,x])=>[k,x.xp/sum]);
@@ -83,8 +85,8 @@ void main(){
     if(!box?.isConnected||broken)return;
     const f=draw.facts,side=Math.round(box.clientWidth*1.9*Math.min(devicePixelRatio||1,2));
     if(!side)return;
-    if(cv.width!==side){cv.width=cv.height=side;gl.viewport(0,0,side,side);}
-    gl.uniform2f(at.res,side,side);gl.uniform1f(at.spin,spin);gl.uniform1f(at.seed,f.seed);gl.uniform1f(at.sea,.535-.075*Math.min(1,f.level/40));
+    if(cv.width!==side||cv.height!==side){cv.width=cv.height=side;gl.viewport(0,0,side,side);}
+    gl.uniform2f(at.res,side,side);gl.uniform1f(at.dusk,document.documentElement.dataset.theme==='light'?.5:.035);gl.uniform1f(at.spin,spin);gl.uniform1f(at.seed,f.seed);gl.uniform1f(at.sea,.535-.075*Math.min(1,f.level/40));
     gl.uniform1f(at.lights,Math.min(1,f.streak/30));gl.uniform1f(at.ring,f.level>=10?1:0);gl.uniform3fv(at.sun,sunAt());
     gl.uniform3fv(at.ringTone,rgbOf(rankTone[f.rank]??'#C9D0DA'));gl.uniform3fv(at.tone,f.tone);gl.uniform1fv(at.upto,f.upto);
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
@@ -100,7 +102,6 @@ void main(){
   // Een zetje: de planeet draait door en komt uit zichzelf tot rust.
   function push(v=1.1){if(motion()!=='full')return;pace=Math.max(-5,Math.min(5,pace+v));go();}
   function mount(fresh){
-    if(!state)return;
     const open=[...document.querySelectorAll('dialog[open] [data-globe]')].at(-1),next=open??root.querySelector('[data-globe]');
     if(!next){box=null;return;}
     if(!cv)start();

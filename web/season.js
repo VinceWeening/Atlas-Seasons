@@ -12,7 +12,13 @@ function goalRow(g){
   return btn('goal:'+g.id,'<div class="top"><span><b>'+esc(g.label)+'</b><sub>'+esc(g.skill)+'</sub></span><span><span class="st-'+g.status+'">'+goalStatus[g.status]+'</span><sub>'+
     (g.kind==='level'?'level '+num(g.value)+' van '+num(g.target):num(g.value)+' van '+num(g.target)+' '+esc(g.unit))+'</sub></span></div>'+meter(g.share,1,g.label),'goal '+skillClass(g.skill));
 }
-const rings='<svg class="rings" viewBox="0 0 520 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+[[300,.1],[240,.16],[185,.24],[132,.36],[82,.6]].map(([r,o])=>'<circle cx="300" cy="306" r="'+r+'" fill="none" stroke="var(--accent)" stroke-opacity="'+o+'"/>').join('')+'<circle cx="300" cy="306" r="50" fill="var(--accent)" opacity=".22"/></svg>';
+// Je seizoen is een baan om de zon. Je planeet staat op de dag van vandaag, elk chapter is een stuk van de baan.
+function yearOrbit(s){
+  const share=Math.max(0,Math.min(1,s.startsIn>0?0:s.day/s.days)),place=t=>[50-50*Math.cos(2*Math.PI*t),50-50*Math.sin(2*Math.PI*t)];
+  const arc=(from,to,cl)=>{if(to-from<.002)return '';const a=place(from),b=place(Math.min(to,.9999));return '<path class="'+cl+'" d="M'+a.map(n=>n.toFixed(2)).join(' ')+' A50 50 0 '+(to-from>.5?1:0)+' 1 '+b.map(n=>n.toFixed(2)).join(' ')+'"/>';};
+  const starts=s.chapters.map(c=>(Date.parse(c.start)-Date.parse(s.start))/(86400000*s.days)),ends=[...starts.slice(1),1],[x,y]=place(share);
+  return '<div class="yearOrbit" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none">'+starts.map((from,i)=>arc(from+(starts.length>1?.006:0),ends[i]-(starts.length>1?.006:0),'c'+(i+1))+arc(from+(starts.length>1?.006:0),Math.min(share,ends[i]),'gone c'+(i+1))).join('')+'</svg><i class="sun"></i><div class="here" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%">'+globeSlot()+'</div></div>';
+}
 function seasonPage(){
   const data=pageData.season,year=seasonYear();
   const choices=[...(state.game.next?[[state.game.season.year,state.game.season.name],[state.game.next.year,state.game.next.name]]:[])];
@@ -24,7 +30,7 @@ function seasonPage(){
     over?'Dit seizoen is afgesloten. Je cijfers blijven hier staan.':
     year==='2026'?'De bèta van december. Wat je nu verdient telt mee voor je lifetime level.'+(next?' Daarna begint '+next.name+'.':''):'Je seizoenslevel loopt tot en met 31 december. Je lifetime level gaat daarna gewoon door.';
   const stat=(label,value,extra='')=>'<span>'+label+'<b>'+value+extra+'</b></span>';
-  const hero='<section class="panel seasonHero">'+rings+'<sub>'+(chapter?'Chapter '+chapter.number+' · '+esc(chapter.name):later?'Volgend seizoen':'Afgesloten')+'</sub><h2>'+esc(s.name)+'</h2><p>'+intro+'</p><div class="heroStats">'+
+  const hero='<section class="panel seasonHero">'+stars(state.year.completed)+yearOrbit(s)+'<sub>'+(chapter?'Chapter '+chapter.number+' · '+esc(chapter.name):later?'Volgend seizoen':'Afgesloten')+'</sub><h2>'+esc(s.name)+'</h2><p>'+intro+'</p><div class="heroStats">'+
     (later?stat('Lifetime level',num(data.lifetime))+stat('Jaardoelen',data.goals.length)+stat('Nog',s.startsIn,' <small>dagen</small>'):
       stat('Seizoenslevel',num(data.level),' <small>'+num(data.into)+' / '+num(data.need)+' XP</small>')+stat('Lifetime level',num(data.lifetime))+stat('Rang',esc(data.rank))+stat(over?'Voltooid':'Nog te gaan',over?num(data.completed):s.left,over?'':' <small>dagen</small>'))+
     '</div>'+(later||!data.completed?'':btn('recap:season|'+year,icon('play')+'Wrapped bekijken','soft heroPlay'))+'<div class="trackEnds"><span>'+shortDate(s.start)+'</span><span>'+(later?'':'Dag '+s.day+' van '+s.days)+'</span><span>'+shortDate(s.end)+'</span></div><div class="track">'+meter(s.day,s.days,'Seizoen')+s.chapters.slice(1).map(c=>'<u style="left:'+100*(Date.parse(c.start)-Date.parse(s.start))/(86400000*s.days)+'%"></u>').join('')+'</div></section>';

@@ -10,12 +10,14 @@ const questSub=()=>{
 };
 const onTarget=list=>list.filter(r=>r.target&&r.count>=r.target).length;
 const weekCount=r=>!r.target&&!r.count?'geen doel deze week':r.count>r.target?r.count+' keer deze week':r.count+' van '+r.target+' deze week';
+// Een stap per keer. Zo zie je in één tel hoeveel je nog moet.
+const weekSteps=r=>r.target>1&&r.target<=7?'<div class="steps" role="progressbar" aria-label="'+esc(r.label)+'" aria-valuenow="'+Math.min(r.count,r.target)+'" aria-valuemin="0" aria-valuemax="'+r.target+'">'+Array.from({length:r.target},(_,i)=>'<i class="'+(i<r.count?'on':'')+'"></i>').join('')+'</div>':meter(r.count,r.target,r.label);
 function questRow(r){
   const now=state.daily.current.find(x=>x.routine===r.id),ok=now?.action==='done';
   const how=r.verify?'vinkt zichzelf af':'zelf afvinken';
   const status=r.archived?'Gearchiveerd':weekCount(r)+(r.cadence==='day'&&ok?' · vandaag klaar':'');
   return btn('task:'+r.id,tile(r.skill)+'<span><b>'+esc(r.label)+'</b><sub>'+esc(r.skill)+' · '+duration(r.minutes)+' · '+how+'</sub></span>'+
-    '<span class="state '+skillClass(r.skill)+(r.target&&r.count>=r.target?' good':'')+'">'+status+(r.archived?'':meter(r.count,r.target,r.label))+'</span>'+
+    '<span class="state '+skillClass(r.skill)+(r.target&&r.count>=r.target?' good':'')+'">'+status+(r.archived?'':weekSteps(r))+'</span>'+
     '<span class="right"><span class="xp">+'+r.xp+' XP</span><span class="pips" title="'+efforts[r.effort]+'">'+[1,2,3].map(n=>'<i class="'+(n<=r.effort?'on':'')+'"></i>').join('')+'</span></span>'+icon('right'),'quest');
 }
 function questPage(){
